@@ -476,9 +476,9 @@ export function App() {
   const multiplier = getMultiplier(streak);
 
   return (
-    <div className="min-h-screen bg-[#090d16] cyber-grid text-cyber-text flex flex-col">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#090d16] cyber-grid text-cyber-text flex flex-col">
       {/* 1. TOP HUD BAR */}
-      <header className="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-30">
+      <header className="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur px-2.5 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30">
         {/* Brand */}
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-cyber-cyan/15 border border-cyber-cyan flex items-center justify-center shadow-cyanGlow">
@@ -721,12 +721,12 @@ export function App() {
         </div>
       </div>
 
-      {/* MAIN FOUR-PANEL ARCADE WORKSPACE */}
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-[1600px] w-full mx-auto">
+      {/* MAIN FOUR-PANEL ARCADE WORKSPACE (Responsive Mobile / Tablet / Desktop) */}
+      <main className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3 p-2 sm:p-3 max-w-[1600px] w-full mx-auto">
         {/* LEFT COLUMN: 2. Main Interactive Decomposition Stage + 5. Live Step Log */}
-        <section className="lg:col-span-8 flex flex-col gap-3 min-w-0">
+        <section className="md:col-span-7 lg:col-span-8 flex flex-col gap-2.5 sm:gap-3 min-w-0">
           {/* Interactive Decomposition Stage */}
-          <div className="flex-1 rounded-xl border border-cyber-border bg-cyber-panel/90 p-4 sm:p-5 flex flex-col justify-between gap-4 relative overflow-hidden">
+          <div className="flex-1 rounded-xl border border-cyber-border bg-cyber-panel/90 p-3 sm:p-4 lg:p-5 flex flex-col justify-between gap-3 sm:gap-4 relative overflow-hidden">
             {!gradeData.isActive || !problem ? (
               <div className="my-auto text-center py-12 space-y-3">
                 <p className="pixel-header text-sm text-cyber-amber">{gradeData.label.toUpperCase()} // READY FOR PLUG-IN</p>
@@ -828,7 +828,7 @@ export function App() {
                     {problem.prompt}
                   </p>
                   <div
-                    className={`math-display text-3xl sm:text-5xl font-extrabold text-cyber-cyan drop-shadow-[0_0_12px_rgba(0,245,212,0.25)] ${
+                    className={`math-display text-2xl sm:text-4xl lg:text-5xl font-extrabold text-cyber-cyan drop-shadow-[0_0_12px_rgba(0,245,212,0.25)] ${
                       accessProfile.dysgraphia || accessProfile.dyscalculia
                         ? 'tracking-[0.14em]'
                         : 'tracking-tight'
@@ -989,7 +989,7 @@ export function App() {
               </div>
               <span className="text-[10px] font-math text-cyber-muted">REAL-TIME DECOMPOSITION TRACE</span>
             </div>
-            <div className="h-28 overflow-y-auto px-3 py-2 space-y-1 font-math text-xs bg-[#090d16]/80">
+            <div className="h-20 sm:h-28 overflow-y-auto px-3 py-2 space-y-1 font-math text-[11px] sm:text-xs bg-[#090d16]/80">
               {stepLogs.length === 0 ? (
                 <div className="text-cyber-muted">
                   &gt; Ready. Use keys [1]-[5] or tap a Strategy Card below to decompose numbers.
@@ -1021,7 +1021,7 @@ export function App() {
         </section>
 
         {/* 3. RIGHT PANEL (LOGIC TREE MAP) */}
-        <aside className="lg:col-span-4 rounded-xl border border-cyber-border bg-cyber-panel/90 overflow-hidden flex flex-col min-h-[340px] lg:max-h-[calc(100vh-165px)]">
+        <aside className="md:col-span-5 lg:col-span-4 rounded-xl border border-cyber-border bg-cyber-panel/90 overflow-hidden flex flex-col min-h-[260px] max-h-[340px] md:max-h-[calc(100vh-175px)]">
           <LogicTreeMap
             domainCode={domainData?.code ?? ''}
             nodes={domainData?.nodes ?? []}
@@ -1049,8 +1049,8 @@ export function App() {
       </main>
 
       {/* 4. BOTTOM ACTION DOCK (5 STRATEGY CARDS, KEYS 1-5) */}
-      <footer className="border-t border-cyber-border bg-cyber-panel/95 px-3 py-2.5 sticky bottom-0 z-30">
-        <div className="max-w-[1600px] mx-auto grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <footer className="border-t border-cyber-border bg-cyber-panel/95 px-2 sm:px-3 py-2 sticky bottom-0 z-30">
+        <div className="max-w-[1600px] mx-auto grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => handleStrategyAction('SPLIT')}
