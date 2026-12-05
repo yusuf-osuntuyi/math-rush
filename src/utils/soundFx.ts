@@ -60,16 +60,25 @@ export function startArcadeMusic() {
   getCtx();
   stepIdx = 0;
   musicTimer = window.setInterval(() => {
+    const ctx = getCtx();
+    if (!ctx || ctx.state !== 'running') return;
     const bass = BASS_NOTES[stepIdx % BASS_NOTES.length];
     const lead = LEAD_NOTES[stepIdx % LEAD_NOTES.length];
     if (bass > 0) {
-      playTone(bass, 0.14, 'triangle', 0, 0.028);
+      playTone(bass, 0.14, 'triangle', 0, 0.055);
     }
     if (lead > 0) {
-      playTone(lead, 0.09, 'square', 0, 0.014);
+      playTone(lead, 0.09, 'square', 0, 0.026);
     }
     stepIdx = (stepIdx + 1) % 16;
   }, 190);
+}
+
+export function unlockAudioContext() {
+  const ctx = getCtx();
+  if (ctx && ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
 }
 
 export function stopArcadeMusic() {

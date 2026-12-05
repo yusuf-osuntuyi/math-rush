@@ -17,7 +17,7 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { PixelAvatar, CharacterChoice } from './components/PixelAvatar';
 import { VisualLessonPanel } from './components/VisualLessonPanel';
 import { TutorScratchpad } from './components/TutorScratchpad';
-import { playStrategyBeep, playCorrectChime, playDetourAlert, startArcadeMusic, stopArcadeMusic } from './utils/soundFx';
+import { playStrategyBeep, playCorrectChime, playDetourAlert, startArcadeMusic, stopArcadeMusic, unlockAudioContext } from './utils/soundFx';
 import {
   Zap,
   GitBranch,
@@ -166,7 +166,7 @@ export function App() {
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const [musicEnabled, setMusicEnabled] = useState<boolean>(false);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
   const [tutorDraw, setTutorDraw] = useState<boolean>(false);
 
   // Character Choice (Young Boy or Young Girl) & Neurodivergent Support
@@ -229,6 +229,20 @@ export function App() {
       stopArcadeMusic();
     }
     return () => stopArcadeMusic();
+  }, [musicEnabled]);
+
+  // Unlock browser AudioContext automatically on the user's very first tap, click, or key press
+  useEffect(() => {
+    const unlock = () => {
+      unlockAudioContext();
+      if (musicEnabled) startArcadeMusic();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
   }, [musicEnabled]);
 
   const speakProblem = useCallback(() => {
@@ -841,7 +855,7 @@ export function App() {
             }`}
           >
             <Music className="w-3.5 h-3.5" />
-            BGM
+            BGM {musicEnabled ? 'ON' : 'OFF'}
           </button>
 
           <button
