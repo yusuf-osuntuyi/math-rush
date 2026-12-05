@@ -47,13 +47,50 @@ export function playDetourAlert(enabled: boolean) {
   playTone(185, 0.18, 'triangle', 0.11, 0.05);
 }
 
-// Slower, cheerful, kid-friendly C-major pentatonic arcade adventure loop (~103 BPM)
+// 8-bit NES-style bouncy platformer beat (original upbeat syncopated groove + noise percussion)
 let musicTimer: number | null = null;
 let stepIdx = 0;
 
-// Warm bouncy bassline (C4, G3, A3, F3) & cheerful melody (C5, D5, E5, G5, A5, C6)
-const BASS_NOTES = [130.81, 0, 196.0, 0, 220.0, 0, 174.61, 0, 130.81, 0, 196.0, 0, 174.61, 0, 196.0, 0];
-const LEAD_NOTES = [523.25, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 0, 587.33, 659.25, 783.99, 523.25, 587.33, 0, 523.25, 0];
+function playNoiseTick(duration: number, gainVal: number) {
+  const ctx = getCtx();
+  if (!ctx || ctx.state !== 'running') return;
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.setValueAtTime(3500, ctx.currentTime);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start();
+}
+
+// 32-step (2-bar) bouncy 8-bit platformer pattern
+const BASS_NOTES = [
+  130.81, 0, 196.0, 0, 164.81, 0, 196.0, 0,
+  174.61, 0, 220.0, 0, 196.0, 0, 146.83, 0,
+  130.81, 0, 196.0, 0, 164.81, 0, 196.0, 0,
+  174.61, 0, 196.0, 0, 130.81, 0, 196.0, 0,
+];
+
+const LEAD_NOTES = [
+  659.25, 659.25, 0, 659.25, 0, 523.25, 659.25, 0,
+  783.99, 0, 0, 0, 392.0, 0, 0, 0,
+  523.25, 0, 0, 392.0, 0, 0, 329.63, 0,
+  440.0, 0, 493.88, 0, 466.16, 440.0, 0, 0,
+];
 
 export function startArcadeMusic() {
   if (typeof window === 'undefined' || musicTimer !== null) return;
@@ -62,16 +99,22 @@ export function startArcadeMusic() {
   musicTimer = window.setInterval(() => {
     const ctx = getCtx();
     if (!ctx || ctx.state !== 'running') return;
-    const bass = BASS_NOTES[stepIdx % BASS_NOTES.length];
-    const lead = LEAD_NOTES[stepIdx % LEAD_NOTES.length];
+    const step = stepIdx % 32;
+    const bass = BASS_NOTES[step];
+    const lead = LEAD_NOTES[step];
+
     if (bass > 0) {
-      playTone(bass, 0.24, 'triangle', 0, 0.05);
+      playTone(bass, 0.14, 'triangle', 0, 0.06);
     }
     if (lead > 0) {
-      playTone(lead, 0.2, 'sine', 0, 0.045);
+      playTone(lead, 0.1, 'square', 0, 0.025);
     }
-    stepIdx = (stepIdx + 1) % 16;
-  }, 295);
+    // Crisp 8-bit snare/hi-hat pulse on off-beats
+    if (step % 4 === 2) {
+      playNoiseTick(0.045, 0.018);
+    }
+    stepIdx = (stepIdx + 1) % 32;
+  }, 165);
 }
 
 export function unlockAudioContext() {
