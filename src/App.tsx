@@ -17,6 +17,7 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { PixelAvatar, CharacterChoice } from './components/PixelAvatar';
 import { VisualLessonPanel } from './components/VisualLessonPanel';
 import { TutorScratchpad } from './components/TutorScratchpad';
+import { MasteryProgressBar } from './components/MasteryProgressBar';
 import { playStrategyBeep, playCorrectChime, playDetourAlert, startArcadeMusic, stopArcadeMusic, unlockAudioContext } from './utils/soundFx';
 import {
   Zap,
@@ -1234,6 +1235,15 @@ export function App() {
               </div>
             )}
           </div>
+
+          {/* 5. BOTTOM-LEFT MASTERY PROGRESS & RANK BAR */}
+          <MasteryProgressBar
+            domainCode={domainData?.code ?? ''}
+            nodes={domainData?.nodes ?? []}
+            completedNodeIds={completedNodeIds}
+            totalCompletedCount={completedNodeIds.length}
+            streak={streak}
+          />
         </section>
 
         {/* 3. RIGHT PANEL (LOGIC TREE MAP) */}
