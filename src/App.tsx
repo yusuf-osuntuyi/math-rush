@@ -16,6 +16,8 @@ import { TutorReportModal } from './components/TutorReportModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { PixelAvatar, CharacterChoice } from './components/PixelAvatar';
 import { VisualLessonPanel } from './components/VisualLessonPanel';
+import { TutorScratchpad } from './components/TutorScratchpad';
+import { playStrategyBeep, playCorrectChime, playDetourAlert } from './utils/soundFx';
 import {
   Zap,
   GitBranch,
@@ -32,11 +34,13 @@ import {
   Terminal,
   RefreshCw,
   Volume2,
+  VolumeX,
   Accessibility,
   BookOpen,
   Dumbbell,
   SlidersHorizontal,
   X,
+  PenTool,
 } from 'lucide-react';
 
 type GameMode = 'LOGIC_TREE' | 'MATH_RUSH';
@@ -160,6 +164,8 @@ export function App() {
   const [reportOpen, setReportOpen] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [tutorDraw, setTutorDraw] = useState<boolean>(false);
 
   // Character Choice (Young Boy or Young Girl) & Neurodivergent Support
   const [character, setCharacter] = useState<CharacterChoice>(() => {
@@ -324,6 +330,7 @@ export function App() {
       if (!problem) return;
 
       if (action === 'SPLIT' || action === 'MAKE_10' || action === 'FRIENDLY_CHUNKS') {
+        playStrategyBeep(soundEnabled);
         setActiveStrategy(action);
         const strat = problem.strategies[action];
         appendLog(action, `${strat.label}: ${strat.transformedExpression} — ${strat.explanation}`, 'cyan');
@@ -331,6 +338,7 @@ export function App() {
       }
 
       if (action === 'VISUAL_MODEL') {
+        playStrategyBeep(soundEnabled);
         const nextIdx = visualIndex + 1;
         setVisualIndex(nextIdx);
         const list = problem.alternateVisuals.length > 0 ? problem.alternateVisuals : [problem.visualModel];
@@ -355,6 +363,7 @@ export function App() {
         if (isCorrect) {
           const nextStreak = streak + 1;
           const mult = mode === 'MATH_RUSH' ? getMultiplier(nextStreak) : 1;
+          playCorrectChime(soundEnabled, mult);
           const points = 100 * mult;
           setScore((s) => s + points);
           setStreak(nextStreak);
@@ -396,6 +405,7 @@ export function App() {
           }, 650);
         } else {
           // Wrong answer -> trigger diagnostic detour in Logic Tree Mode!
+          playDetourAlert(soundEnabled);
           setStreak(0);
           setFeedback({
             tone: 'coral',
@@ -446,6 +456,7 @@ export function App() {
       domainData,
       grade,
       domainId,
+      soundEnabled,
       appendLog,
       loadFreshProblem,
     ]
@@ -798,6 +809,17 @@ export function App() {
 
           <button
             type="button"
+            onClick={() => setSoundEnabled((s) => !s)}
+            title="Toggle 16-bit Arcade Sound FX"
+            className={`p-1.5 rounded-lg border bg-[#090d16] transition ${
+              soundEnabled ? 'border-cyber-cyan/50 text-cyber-cyan' : 'border-cyber-border text-cyber-muted'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setLeaderboardOpen(true)}
             title="Class Leaderboard"
             className="p-1.5 rounded-lg border border-cyber-border bg-[#090d16] text-cyber-amber hover:border-cyber-amber transition"
@@ -819,14 +841,28 @@ export function App() {
           </button>
 
           {tutorMode && (
-            <button
-              type="button"
-              onClick={() => setReportOpen(true)}
-              className="px-2.5 py-1.5 rounded-lg border border-cyber-coral/70 bg-cyber-coral/15 text-cyber-coral text-xs font-math font-bold flex items-center gap-1"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              REPORT ({misconceptions.length})
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setTutorDraw((d) => !d)}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-math font-bold flex items-center gap-1 ${
+                  tutorDraw
+                    ? 'border-cyber-amber bg-cyber-amber/20 text-cyber-amber'
+                    : 'border-cyber-border bg-[#090d16] text-cyber-muted hover:text-white'
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                DRAW
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportOpen(true)}
+                className="px-2.5 py-1.5 rounded-lg border border-cyber-coral/70 bg-cyber-coral/15 text-cyber-coral text-xs font-math font-bold flex items-center gap-1"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                REPORT ({misconceptions.length})
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -916,6 +952,7 @@ export function App() {
         <section className="md:col-span-7 lg:col-span-8 flex flex-col gap-2.5 sm:gap-3 min-w-0">
           {/* Interactive Decomposition Stage */}
           <div className="flex-1 rounded-xl border border-cyber-border bg-cyber-panel/90 p-3 sm:p-4 lg:p-5 flex flex-col justify-between gap-3 sm:gap-4 relative overflow-hidden">
+            <TutorScratchpad active={tutorMode && tutorDraw} />
             {!gradeData.isActive || !problem ? (
               <div className="my-auto text-center py-12 space-y-3">
                 <p className="pixel-header text-sm text-cyber-amber">{gradeData.label.toUpperCase()} // READY FOR PLUG-IN</p>
