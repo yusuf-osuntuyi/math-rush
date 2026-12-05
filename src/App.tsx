@@ -35,6 +35,8 @@ import {
   Accessibility,
   BookOpen,
   Dumbbell,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 
 type GameMode = 'LOGIC_TREE' | 'MATH_RUSH';
@@ -157,6 +159,7 @@ export function App() {
   const [showHint, setShowHint] = useState<boolean>(false);
   const [reportOpen, setReportOpen] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   // Character Choice (Young Boy or Young Girl) & Neurodivergent Support
   const [character, setCharacter] = useState<CharacterChoice>(() => {
@@ -477,8 +480,194 @@ export function App() {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#090d16] cyber-grid text-cyber-text flex flex-col">
-      {/* 1. TOP HUD BAR */}
-      <header className="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur px-2.5 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30">
+      {/* 1A. DEDICATED COMPACT MOBILE HUD (< 768px) */}
+      <header className="md:hidden border-b border-cyber-border bg-cyber-panel/95 backdrop-blur px-2.5 py-1.5 sticky top-0 z-30">
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Zap className="w-4 h-4 text-cyber-cyan shrink-0" />
+            <span className="pixel-header text-[10px] text-cyber-cyan truncate">MATH RUSH</span>
+            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-[10px] text-cyber-amber shrink-0">
+              {grade === 'K' ? 'K' : `G${grade}`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {mode === 'MATH_RUSH' && (
+              <span
+                className={`px-1.5 py-0.5 rounded border font-math text-[11px] font-bold ${
+                  timeLeft <= 15
+                    ? 'border-cyber-coral text-cyber-coral bg-cyber-coral/15 animate-pulse'
+                    : 'border-cyber-amber text-cyber-amber'
+                }`}
+              >
+                {formatTimer(timeLeft)}
+              </span>
+            )}
+            <span className="px-1.5 py-0.5 rounded bg-[#090d16] border border-cyber-border font-math text-[11px] text-cyber-cyan font-bold">
+              {score}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle Mobile Controls"
+              className={`px-2 py-1 rounded border text-[10px] font-math font-bold flex items-center gap-1 ${
+                mobileMenuOpen
+                  ? 'border-cyber-cyan bg-cyber-cyan/20 text-cyber-cyan'
+                  : 'border-cyber-border bg-[#090d16] text-cyber-text'
+              }`}
+            >
+              {mobileMenuOpen ? <X className="w-3.5 h-3.5" /> : <SlidersHorizontal className="w-3.5 h-3.5" />}
+              MENU
+            </button>
+          </div>
+        </div>
+
+        {/* Slim 1-Row Mode Pills on Mobile */}
+        <div className="grid grid-cols-3 gap-1 mt-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('LOGIC_TREE');
+              setStageView('LESSON');
+              setRushActive(false);
+            }}
+            className={`py-1 rounded text-[10px] font-math font-bold flex items-center justify-center gap-1 ${
+              mode === 'LOGIC_TREE' && stageView === 'LESSON'
+                ? 'bg-cyber-amber text-[#090d16]'
+                : 'bg-[#090d16] text-cyber-muted border border-cyber-border/70'
+            }`}
+          >
+            <BookOpen className="w-3 h-3" />
+            LESSON
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('LOGIC_TREE');
+              setStageView('PRACTICE');
+              setRushActive(false);
+            }}
+            className={`py-1 rounded text-[10px] font-math font-bold flex items-center justify-center gap-1 ${
+              mode === 'LOGIC_TREE' && stageView === 'PRACTICE'
+                ? 'bg-cyber-cyan text-[#090d16]'
+                : 'bg-[#090d16] text-cyber-muted border border-cyber-border/70'
+            }`}
+          >
+            <GitBranch className="w-3 h-3" />
+            PRACTICE
+          </button>
+          <button
+            type="button"
+            onClick={startMathRush}
+            className={`py-1 rounded text-[10px] font-math font-bold flex items-center justify-center gap-1 ${
+              mode === 'MATH_RUSH'
+                ? 'bg-cyber-amber text-[#090d16]'
+                : 'bg-[#090d16] text-cyber-muted border border-cyber-border/70'
+            }`}
+          >
+            <Timer className="w-3 h-3" />
+            90s RUSH
+          </button>
+        </div>
+
+        {/* Collapsible Mobile Drawer for Grade, Domain, Hero, Support & Tutor */}
+        {mobileMenuOpen && (
+          <div className="mt-2 pt-2 border-t border-cyber-border space-y-2 text-xs font-math">
+            <div className="grid grid-cols-2 gap-1.5">
+              <select
+                aria-label="Mobile Select Grade"
+                value={grade}
+                onChange={(e) => handleGradeChange(e.target.value as GradeId)}
+                className="bg-[#090d16] border border-cyber-border rounded px-2 py-1.5 text-xs text-cyber-text"
+              >
+                {ALL_GRADES.map((g) => (
+                  <option key={g.grade} value={g.grade}>
+                    {g.label} {g.isActive ? '●' : '○'}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Mobile Select Domain"
+                value={domainData?.id ?? ''}
+                onChange={(e) => handleDomainChange(e.target.value)}
+                className="bg-[#090d16] border border-cyber-border rounded px-2 py-1.5 text-xs text-cyber-cyan"
+              >
+                {gradeData.domains.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.code} — {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCharacter((c) => (c === 'boy' ? 'girl' : 'boy'))}
+                className="px-2 py-1 rounded border border-cyber-cyan/50 bg-[#090d16] text-cyber-cyan flex items-center gap-1"
+              >
+                <PixelAvatar character={character} size={16} />
+                {character === 'boy' ? 'Young Boy' : 'Young Girl'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTutorMode((v) => !v)}
+                className={`px-2 py-1 rounded border flex items-center gap-1 ${
+                  tutorMode
+                    ? 'border-cyber-amber bg-cyber-amber/20 text-cyber-amber'
+                    : 'border-cyber-border bg-[#090d16] text-cyber-muted'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
+                TUTOR {tutorMode ? 'ON' : 'OFF'}
+              </button>
+              {tutorMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportOpen(true);
+                    setMobileMenuOpen(false);
+                  }}
+                  className="px-2 py-1 rounded border border-cyber-coral bg-cyber-coral/15 text-cyber-coral"
+                >
+                  REPORT ({misconceptions.length})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setLeaderboardOpen(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="px-2 py-1 rounded border border-cyber-border bg-[#090d16] text-cyber-amber flex items-center gap-1"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                SCORES
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(['dyscalculia', 'dysgraphia', 'dyspraxia'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setAccessProfile((p) => ({ ...p, [k]: !p[k] }))}
+                  className={`px-2 py-1 rounded border text-[10px] uppercase ${
+                    accessProfile[k]
+                      ? 'border-cyber-cyan bg-cyber-cyan/20 text-cyber-cyan font-bold'
+                      : 'border-cyber-border bg-[#090d16] text-cyber-muted'
+                  }`}
+                >
+                  {k} {accessProfile[k] ? 'ON' : 'OFF'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* 1B. DESKTOP & TABLET TOP HUD BAR (>= 768px) */}
+      <header className="hidden md:flex border-b border-cyber-border bg-cyber-panel/95 backdrop-blur px-3 py-2 flex-wrap items-center justify-between gap-2 sticky top-0 z-30">
         {/* Brand */}
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-cyber-cyan/15 border border-cyber-cyan flex items-center justify-center shadow-cyanGlow">
@@ -642,8 +831,8 @@ export function App() {
         </div>
       </header>
 
-      {/* NEURODIVERGENT ACCESSIBILITY & CHARACTER BAR */}
-      <div className="border-b border-cyber-border/70 bg-[#0b101b] px-3 py-1.5">
+      {/* NEURODIVERGENT ACCESSIBILITY & CHARACTER BAR (Desktop & Tablet) */}
+      <div className="hidden md:block border-b border-cyber-border/70 bg-[#0b101b] px-3 py-1.5">
         <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1 text-[10px] font-math text-cyber-muted uppercase">
@@ -1048,93 +1237,93 @@ export function App() {
         </aside>
       </main>
 
-      {/* 4. BOTTOM ACTION DOCK (5 STRATEGY CARDS, KEYS 1-5) */}
-      <footer className="border-t border-cyber-border bg-cyber-panel/95 px-2 sm:px-3 py-2 sticky bottom-0 z-30">
-        <div className="max-w-[1600px] mx-auto grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
+      {/* 4. BOTTOM ACTION DOCK (5 STRATEGY CARDS, KEYS 1-5) — Single slim row on mobile */}
+      <footer className="border-t border-cyber-border bg-cyber-panel/95 px-1.5 sm:px-3 py-1.5 sm:py-2 sticky bottom-0 z-30">
+        <div className="max-w-[1600px] mx-auto grid grid-cols-5 gap-1 sm:gap-2">
           <button
             type="button"
             onClick={() => handleStrategyAction('SPLIT')}
-            className={`px-3 py-2 rounded-lg border text-left transition flex items-center gap-2 ${
+            className={`px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-center sm:text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-2 ${
               activeStrategy === 'SPLIT'
                 ? 'bg-cyber-cyan/20 border-cyber-cyan shadow-cyanGlow'
                 : 'bg-[#090d16] border-cyber-border hover:border-cyber-cyan/60'
             }`}
           >
-            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-cyan">
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-cyan">
               1
             </span>
-            <Layers className="w-4 h-4 text-cyber-cyan shrink-0 hidden sm:block" />
+            <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyber-cyan shrink-0" />
             <div className="min-w-0">
-              <div className="pixel-header text-[9px] text-cyber-cyan truncate">SPLIT</div>
-              <div className="text-[10px] font-math text-cyber-muted truncate">Place Value / Frame</div>
+              <div className="pixel-header text-[7px] sm:text-[9px] text-cyber-cyan truncate">SPLIT</div>
+              <div className="hidden sm:block text-[10px] font-math text-cyber-muted truncate">Place Value / Frame</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleStrategyAction('MAKE_10')}
-            className={`px-3 py-2 rounded-lg border text-left transition flex items-center gap-2 ${
+            className={`px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-center sm:text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-2 ${
               activeStrategy === 'MAKE_10'
                 ? 'bg-cyber-amber/20 border-cyber-amber shadow-amberGlow'
                 : 'bg-[#090d16] border-cyber-border hover:border-cyber-amber/60'
             }`}
           >
-            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-amber">
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-amber">
               2
             </span>
-            <Sparkles className="w-4 h-4 text-cyber-amber shrink-0 hidden sm:block" />
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyber-amber shrink-0" />
             <div className="min-w-0">
-              <div className="pixel-header text-[9px] text-cyber-amber truncate">MAKE 10</div>
-              <div className="text-[10px] font-math text-cyber-muted truncate">Shift / Benchmark</div>
+              <div className="pixel-header text-[7px] sm:text-[9px] text-cyber-amber truncate">MAKE 10</div>
+              <div className="hidden sm:block text-[10px] font-math text-cyber-muted truncate">Shift / Benchmark</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleStrategyAction('FRIENDLY_CHUNKS')}
-            className={`px-3 py-2 rounded-lg border text-left transition flex items-center gap-2 ${
+            className={`px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-center sm:text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-2 ${
               activeStrategy === 'FRIENDLY_CHUNKS'
                 ? 'bg-cyber-cyan/20 border-cyber-cyan shadow-cyanGlow'
                 : 'bg-[#090d16] border-cyber-border hover:border-cyber-cyan/60'
             }`}
           >
-            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-cyan">
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-cyan">
               3
             </span>
-            <Grid className="w-4 h-4 text-cyber-cyan shrink-0 hidden sm:block" />
+            <Grid className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyber-cyan shrink-0" />
             <div className="min-w-0">
-              <div className="pixel-header text-[9px] text-cyber-cyan truncate">CHUNKS</div>
-              <div className="text-[10px] font-math text-cyber-muted truncate">2s, 5s, 10s Parts</div>
+              <div className="pixel-header text-[7px] sm:text-[9px] text-cyber-cyan truncate">CHUNKS</div>
+              <div className="hidden sm:block text-[10px] font-math text-cyber-muted truncate">2s, 5s, 10s Parts</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleStrategyAction('VISUAL_MODEL')}
-            className="px-3 py-2 rounded-lg border bg-[#090d16] border-cyber-border hover:border-cyber-amber/60 text-left transition flex items-center gap-2"
+            className="px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-lg border bg-[#090d16] border-cyber-border hover:border-cyber-amber/60 text-center sm:text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-2"
           >
-            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-amber">
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-amber">
               4
             </span>
-            <Eye className="w-4 h-4 text-cyber-amber shrink-0 hidden sm:block" />
+            <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyber-amber shrink-0" />
             <div className="min-w-0">
-              <div className="pixel-header text-[9px] text-cyber-amber truncate">VISUAL</div>
-              <div className="text-[10px] font-math text-cyber-muted truncate">Toggle Model</div>
+              <div className="pixel-header text-[7px] sm:text-[9px] text-cyber-amber truncate">VISUAL</div>
+              <div className="hidden sm:block text-[10px] font-math text-cyber-muted truncate">Toggle Model</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleStrategyAction('LOCK_IN')}
-            className="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg border border-cyber-cyan bg-cyber-cyan/20 hover:bg-cyber-cyan/30 shadow-cyanGlow text-left transition flex items-center gap-2"
+            className="px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-cyber-cyan bg-cyber-cyan/20 hover:bg-cyber-cyan/30 shadow-cyanGlow text-center sm:text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-2"
           >
-            <span className="px-1.5 py-0.5 rounded bg-cyber-cyan text-[#090d16] font-math text-xs font-bold">
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-cyber-cyan text-[#090d16] font-math text-xs font-bold">
               5
             </span>
-            <CheckCircle2 className="w-4 h-4 text-cyber-cyan shrink-0" />
+            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyber-cyan shrink-0" />
             <div className="min-w-0">
-              <div className="pixel-header text-[9px] text-cyber-cyan truncate">LOCK IN</div>
-              <div className="text-[10px] font-math text-cyber-text/80 truncate">Submit Answer</div>
+              <div className="pixel-header text-[7px] sm:text-[9px] text-cyber-cyan truncate">LOCK IN</div>
+              <div className="hidden sm:block text-[10px] font-math text-cyber-text/80 truncate">Submit Answer</div>
             </div>
           </button>
         </div>
