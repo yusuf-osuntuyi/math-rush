@@ -17,7 +17,7 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { PixelAvatar, CharacterChoice } from './components/PixelAvatar';
 import { VisualLessonPanel } from './components/VisualLessonPanel';
 import { TutorScratchpad } from './components/TutorScratchpad';
-import { playStrategyBeep, playCorrectChime, playDetourAlert } from './utils/soundFx';
+import { playStrategyBeep, playCorrectChime, playDetourAlert, startArcadeMusic, stopArcadeMusic } from './utils/soundFx';
 import {
   Zap,
   GitBranch,
@@ -41,6 +41,7 @@ import {
   SlidersHorizontal,
   X,
   PenTool,
+  Music,
 } from 'lucide-react';
 
 type GameMode = 'LOGIC_TREE' | 'MATH_RUSH';
@@ -165,6 +166,7 @@ export function App() {
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(false);
   const [tutorDraw, setTutorDraw] = useState<boolean>(false);
 
   // Character Choice (Young Boy or Young Girl) & Neurodivergent Support
@@ -219,6 +221,15 @@ export function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.ACCESS_PROFILE, JSON.stringify(accessProfile));
   }, [accessProfile]);
+
+  useEffect(() => {
+    if (musicEnabled) {
+      startArcadeMusic();
+    } else {
+      stopArcadeMusic();
+    }
+    return () => stopArcadeMusic();
+  }, [musicEnabled]);
 
   const speakProblem = useCallback(() => {
     if (!problem || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -646,6 +657,18 @@ export function App() {
               )}
               <button
                 type="button"
+                onClick={() => setMusicEnabled((m) => !m)}
+                className={`px-2 py-1 rounded border flex items-center gap-1 ${
+                  musicEnabled
+                    ? 'border-cyber-amber bg-cyber-amber/20 text-cyber-amber'
+                    : 'border-cyber-border bg-[#090d16] text-cyber-muted'
+                }`}
+              >
+                <Music className="w-3.5 h-3.5" />
+                BGM {musicEnabled ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setLeaderboardOpen(true);
                   setMobileMenuOpen(false);
@@ -805,6 +828,20 @@ export function App() {
             <span className="text-[11px] font-math font-bold text-cyber-cyan uppercase">
               {character === 'boy' ? 'BOY' : 'GIRL'}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMusicEnabled((m) => !m)}
+            title="Toggle 16-bit Arcade Background Music"
+            className={`px-2 py-1 rounded-lg border bg-[#090d16] text-[11px] font-math font-bold flex items-center gap-1 transition ${
+              musicEnabled
+                ? 'border-cyber-amber text-cyber-amber bg-cyber-amber/15'
+                : 'border-cyber-border text-cyber-muted hover:text-white'
+            }`}
+          >
+            <Music className="w-3.5 h-3.5" />
+            BGM
           </button>
 
           <button

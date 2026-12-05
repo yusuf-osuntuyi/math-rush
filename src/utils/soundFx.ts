@@ -46,3 +46,35 @@ export function playDetourAlert(enabled: boolean) {
   playTone(220, 0.12, 'triangle', 0, 0.06);
   playTone(185, 0.18, 'triangle', 0.11, 0.05);
 }
+
+// 16-bit Arcade Background Music Loop (C minor / cyberpunk chiptune groove)
+let musicTimer: number | null = null;
+let stepIdx = 0;
+
+// Bassline (Hz) & Lead Arpeggio (Hz) over a 16-step bar
+const BASS_NOTES = [130.81, 0, 130.81, 0, 155.56, 0, 174.61, 0, 196.0, 0, 196.0, 0, 155.56, 0, 174.61, 0];
+const LEAD_NOTES = [523.25, 622.25, 783.99, 622.25, 587.33, 698.46, 880.0, 698.46, 523.25, 622.25, 783.99, 1046.5, 783.99, 622.25, 587.33, 466.16];
+
+export function startArcadeMusic() {
+  if (typeof window === 'undefined' || musicTimer !== null) return;
+  getCtx();
+  stepIdx = 0;
+  musicTimer = window.setInterval(() => {
+    const bass = BASS_NOTES[stepIdx % BASS_NOTES.length];
+    const lead = LEAD_NOTES[stepIdx % LEAD_NOTES.length];
+    if (bass > 0) {
+      playTone(bass, 0.14, 'triangle', 0, 0.028);
+    }
+    if (lead > 0) {
+      playTone(lead, 0.09, 'square', 0, 0.014);
+    }
+    stepIdx = (stepIdx + 1) % 16;
+  }, 190);
+}
+
+export function stopArcadeMusic() {
+  if (musicTimer !== null) {
+    window.clearInterval(musicTimer);
+    musicTimer = null;
+  }
+}

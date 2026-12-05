@@ -638,41 +638,48 @@ export const ManipulativeCanvas: React.FC<ManipulativeCanvasProps> = ({
     const rightVal = data.comparisonItems?.rightVal ?? 5;
     const leftLabel = data.comparisonItems?.leftLabel ?? String(leftVal);
     const rightLabel = data.comparisonItems?.rightLabel ?? String(rightVal);
-    const tilt = leftVal > rightVal ? -7 : leftVal < rightVal ? 7 : 0;
+    // Negative rotation tips left pan DOWN (heavier); positive rotation tips right pan DOWN (heavier)
+    const tilt = leftVal > rightVal ? -11 : leftVal < rightVal ? 11 : 0;
+    const leftStatus = leftVal > rightVal ? '▼ HEAVIER' : leftVal < rightVal ? '▲ LIGHTER' : '= EQUAL';
+    const rightStatus = rightVal > leftVal ? '▼ HEAVIER' : rightVal < leftVal ? '▲ LIGHTER' : '= EQUAL';
 
     return (
       <div className="flex flex-col items-center w-full">
-        <svg viewBox="0 0 280 132" className="w-full max-w-[300px] aspect-[280/132] h-auto">
-          <polygon points="140,102 122,122 158,122" fill="#1e2c45" stroke="#00f5d4" strokeWidth="1.5" />
-          <text x="140" y="131" textAnchor="middle" fill="#7f93b0" className="font-math text-[8px] font-bold">
+        <svg viewBox="0 0 280 144" className="w-full max-w-[310px] aspect-[280/144] h-auto">
+          <polygon points="140,108 122,128 158,128" fill="#1e2c45" stroke="#00f5d4" strokeWidth="1.5" />
+          <text x="140" y="139" textAnchor="middle" fill="#7f93b0" className="font-math text-[8px] font-bold">
             FULCRUM
           </text>
           <g
             style={{
               transform: `rotate(${tilt}deg)`,
-              transformOrigin: '140px 92px',
+              transformOrigin: '140px 96px',
               transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <line x1="45" y1="92" x2="235" y2="92" stroke="#00f5d4" strokeWidth="4" strokeLinecap="round" />
-            <text x="63" y="34" textAnchor="middle" fill="#00f5d4" className="font-math text-[9px] font-bold">
-              LEFT SIDE
+            <line x1="42" y1="96" x2="238" y2="96" stroke="#00f5d4" strokeWidth="4" strokeLinecap="round" />
+            <text x="63" y="30" textAnchor="middle" fill="#00f5d4" className="font-math text-[8px] font-bold">
+              LEFT ({leftStatus})
             </text>
-            <rect x="28" y="42" width="70" height="36" rx="6" fill="#0f1624" stroke="#00f5d4" strokeWidth="2" />
-            <text x="63" y="65" textAnchor="middle" fill="#00f5d4" className="font-math font-bold text-sm">
+            <rect x="25" y="38" width="76" height="38" rx="6" fill="#0f1624" stroke="#00f5d4" strokeWidth="2" />
+            <text x="63" y="62" textAnchor="middle" fill="#00f5d4" className="font-math font-bold text-sm">
               {leftLabel}
             </text>
-            <text x="217" y="34" textAnchor="middle" fill="#ffb703" className="font-math text-[9px] font-bold">
-              RIGHT SIDE
+            <text x="217" y="30" textAnchor="middle" fill="#ffb703" className="font-math text-[8px] font-bold">
+              RIGHT ({rightStatus})
             </text>
-            <rect x="182" y="42" width="70" height="36" rx="6" fill="#0f1624" stroke="#ffb703" strokeWidth="2" />
-            <text x="217" y="65" textAnchor="middle" fill="#ffb703" className="font-math font-bold text-sm">
+            <rect x="179" y="38" width="76" height="38" rx="6" fill="#0f1624" stroke="#ffb703" strokeWidth="2" />
+            <text x="217" y="62" textAnchor="middle" fill="#ffb703" className="font-math font-bold text-sm">
               {rightLabel}
             </text>
           </g>
         </svg>
         <div className="text-[11px] font-math text-cyber-muted">
-          {tilt === 0 ? 'SCALE BALANCED (=)' : 'HEAVIER VALUE TIPS DOWN'}
+          {tilt === 0
+            ? 'SCALE BALANCED (=)'
+            : leftVal > rightVal
+            ? 'LEFT SIDE IS HEAVIER → TIPS DOWN'
+            : 'RIGHT SIDE IS HEAVIER → TIPS DOWN'}
         </div>
       </div>
     );
