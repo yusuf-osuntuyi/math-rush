@@ -47,13 +47,13 @@ export function playDetourAlert(enabled: boolean) {
   playTone(185, 0.18, 'triangle', 0.11, 0.05);
 }
 
-// 16-bit Arcade Background Music Loop (C minor / cyberpunk chiptune groove)
+// Slower, cheerful, kid-friendly C-major pentatonic arcade adventure loop (~103 BPM)
 let musicTimer: number | null = null;
 let stepIdx = 0;
 
-// Bassline (Hz) & Lead Arpeggio (Hz) over a 16-step bar
-const BASS_NOTES = [130.81, 0, 130.81, 0, 155.56, 0, 174.61, 0, 196.0, 0, 196.0, 0, 155.56, 0, 174.61, 0];
-const LEAD_NOTES = [523.25, 622.25, 783.99, 622.25, 587.33, 698.46, 880.0, 698.46, 523.25, 622.25, 783.99, 1046.5, 783.99, 622.25, 587.33, 466.16];
+// Warm bouncy bassline (C4, G3, A3, F3) & cheerful melody (C5, D5, E5, G5, A5, C6)
+const BASS_NOTES = [130.81, 0, 196.0, 0, 220.0, 0, 174.61, 0, 130.81, 0, 196.0, 0, 174.61, 0, 196.0, 0];
+const LEAD_NOTES = [523.25, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 0, 587.33, 659.25, 783.99, 523.25, 587.33, 0, 523.25, 0];
 
 export function startArcadeMusic() {
   if (typeof window === 'undefined' || musicTimer !== null) return;
@@ -65,13 +65,13 @@ export function startArcadeMusic() {
     const bass = BASS_NOTES[stepIdx % BASS_NOTES.length];
     const lead = LEAD_NOTES[stepIdx % LEAD_NOTES.length];
     if (bass > 0) {
-      playTone(bass, 0.14, 'triangle', 0, 0.055);
+      playTone(bass, 0.24, 'triangle', 0, 0.05);
     }
     if (lead > 0) {
-      playTone(lead, 0.09, 'square', 0, 0.026);
+      playTone(lead, 0.2, 'sine', 0, 0.045);
     }
     stepIdx = (stepIdx + 1) % 16;
-  }, 190);
+  }, 295);
 }
 
 export function unlockAudioContext() {
