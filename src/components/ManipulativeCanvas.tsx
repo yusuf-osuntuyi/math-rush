@@ -816,6 +816,168 @@ export const ManipulativeCanvas: React.FC<ManipulativeCanvasProps> = ({
     );
   }
 
+  if (model === 'tape-diagram') {
+    const tA = data.tapeA ?? { label: 'PART A', parts: 2, partValue: 'x' };
+    const tB = data.tapeB ?? { label: 'PART B', parts: 3, partValue: 'x' };
+    return (
+      <div className="flex flex-col gap-3 w-full max-w-md p-3 rounded-lg border border-cyber-border bg-[#090d16]/85">
+        <span className="text-[10px] font-math font-bold text-cyber-amber">
+          TAPE DIAGRAM // EQUAL-SIZE PARTS
+        </span>
+        {[
+          { t: tA, border: 'border-cyber-cyan', bg: 'bg-cyber-cyan/25', text: 'text-cyber-cyan' },
+          { t: tB, border: 'border-cyber-amber', bg: 'bg-cyber-amber/25', text: 'text-cyber-amber' },
+        ].map(({ t, border, bg, text }, rowIdx) => (
+          <div key={rowIdx} className="space-y-1">
+            <div className={`text-[10px] font-math font-bold ${text}`}>
+              {t.label} ({t.parts} parts)
+            </div>
+            <div className="flex gap-1">
+              {Array.from({ length: Math.min(t.parts, 8) }).map((_, i) => (
+                <div
+                  key={i}
+                  style={{ animationDelay: `${i * 55}ms` }}
+                  className={`flex-1 h-9 rounded border ${border} ${bg} flex items-center justify-center font-math text-xs font-bold ${text} animate-pop-in`}
+                >
+                  {t.partValue ?? '1'}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (model === 'coordinate-plane') {
+    const pts = data.points ?? [{ x: 3, y: 4, label: 'P(3,4)' }];
+    const size = 200;
+    const center = size / 2;
+    const step = 10; // -8 to +8
+    const toSvgX = (x: number) => center + x * step;
+    const toSvgY = (y: number) => center - y * step;
+
+    return (
+      <div className="flex flex-col items-center gap-1.5 w-full">
+        <svg viewBox="0 0 200 200" className="w-44 h-44 sm:w-52 sm:h-52 aspect-square bg-[#090d16] rounded-lg border border-cyber-border">
+          {/* Grid lines */}
+          {Array.from({ length: 17 }).map((_, i) => {
+            const v = (i - 8) * step + center;
+            return (
+              <g key={i}>
+                <line x1={v} y1="10" x2={v} y2="190" stroke="#1e2c45" strokeWidth="0.6" />
+                <line x1="10" y1={v} x2="190" y2={v} stroke="#1e2c45" strokeWidth="0.6" />
+              </g>
+            );
+          })}
+          {/* Axes */}
+          <line x1="10" y1={center} x2="190" y2={center} stroke="#00f5d4" strokeWidth="1.5" />
+          <line x1={center} y1="10" x2={center} y2="190" stroke="#00f5d4" strokeWidth="1.5" />
+          <text x="184" y={center - 4} fill="#00f5d4" className="font-math text-[8px] font-bold">X</text>
+          <text x={center + 4} y="18" fill="#00f5d4" className="font-math text-[8px] font-bold">Y</text>
+
+          {/* Optional Right Triangle between first 2 points */}
+          {data.showRightTriangle && pts.length >= 2 && (
+            <g className="animate-slide-glow">
+              <line
+                x1={toSvgX(pts[0].x)}
+                y1={toSvgY(pts[0].y)}
+                x2={toSvgX(pts[1].x)}
+                y2={toSvgY(pts[0].y)}
+                stroke="#ffb703"
+                strokeWidth="2"
+                strokeDasharray="3 2"
+              />
+              <line
+                x1={toSvgX(pts[1].x)}
+                y1={toSvgY(pts[0].y)}
+                x2={toSvgX(pts[1].x)}
+                y2={toSvgY(pts[1].y)}
+                stroke="#ffb703"
+                strokeWidth="2"
+                strokeDasharray="3 2"
+              />
+              <line
+                x1={toSvgX(pts[0].x)}
+                y1={toSvgY(pts[0].y)}
+                x2={toSvgX(pts[1].x)}
+                y2={toSvgY(pts[1].y)}
+                stroke="#00f5d4"
+                strokeWidth="2.2"
+              />
+            </g>
+          )}
+
+          {/* Plotted Points */}
+          {pts.map((p, idx) => (
+            <g key={idx} className="animate-pop-in">
+              <circle cx={toSvgX(p.x)} cy={toSvgY(p.y)} r="4" fill="#ffb703" stroke="#090d16" strokeWidth="1" />
+              {p.label && (
+                <text
+                  x={toSvgX(p.x) + 5}
+                  y={toSvgY(p.y) - 5}
+                  fill="#ffb703"
+                  className="font-math text-[8px] font-bold"
+                >
+                  {p.label}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+        <span className="text-[10px] font-math text-cyber-muted">
+          4-QUADRANT COORDINATE PLANE // ORIGIN (0, 0)
+        </span>
+      </div>
+    );
+  }
+
+  if (model === 'algebra-tiles') {
+    const terms = data.algebraTerms ?? [
+      { coeff: 2, label: 'x' },
+      { coeff: 3, label: '1' },
+    ];
+    return (
+      <div className="flex flex-col items-center gap-2.5 w-full max-w-md p-3 rounded-lg border border-cyber-border bg-[#090d16]/85">
+        <span className="text-[10px] font-math font-bold text-cyber-cyan">
+          ALGEBRA TILES // CYAN = POSITIVE (+), CORAL = NEGATIVE (−)
+        </span>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {terms.map((term, idx) => {
+            const isNeg = term.coeff < 0;
+            const count = Math.min(Math.abs(term.coeff), 8);
+            const isVar = term.label.toLowerCase().includes('x');
+            return (
+              <div key={idx} className="flex flex-col items-center gap-1">
+                <div className="flex flex-wrap gap-1 justify-center">
+                  {Array.from({ length: count }).map((_, j) => (
+                    <div
+                      key={j}
+                      style={{ animationDelay: `${j * 45}ms` }}
+                      className={`rounded border font-math text-[10px] font-bold flex items-center justify-center animate-pop-in ${
+                        isVar ? 'w-11 h-5' : 'w-6 h-6'
+                      } ${
+                        isNeg
+                          ? 'border-cyber-coral bg-cyber-coral/25 text-cyber-coral'
+                          : 'border-cyber-cyan bg-cyber-cyan/25 text-cyber-cyan'
+                      }`}
+                    >
+                      {isNeg ? `-${term.label}` : term.label}
+                    </div>
+                  ))}
+                </div>
+                <span className="text-[10px] font-math text-cyber-muted">
+                  {term.coeff > 0 ? `+${term.coeff}` : term.coeff}
+                  {isVar ? term.label : ' ones'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   // shape-composer
   const names = data.shapeNames ?? ['Triangle'];
   const shapeInfo: Record<string, string> = {

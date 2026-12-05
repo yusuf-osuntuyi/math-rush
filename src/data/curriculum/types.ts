@@ -9,7 +9,10 @@ export type VisualModelType =
   | 'fraction-bar'
   | 'measurement-ruler'
   | 'shape-composer'
-  | 'balance-scale';
+  | 'balance-scale'
+  | 'tape-diagram'
+  | 'coordinate-plane'
+  | 'algebra-tiles';
 
 export type StrategyActionId =
   | 'SPLIT'
@@ -65,6 +68,14 @@ export interface VisualPayload {
   linePlotData?: number[];
   shapeNames?: string[];
   comparisonItems?: { leftLabel: string; leftVal: number; rightLabel: string; rightVal: number };
+  /** For tape-diagram */
+  tapeA?: { label: string; parts: number; partValue?: string };
+  tapeB?: { label: string; parts: number; partValue?: string };
+  /** For coordinate-plane (4 quadrants) */
+  points?: Array<{ x: number; y: number; label?: string }>;
+  showRightTriangle?: boolean;
+  /** For algebra-tiles */
+  algebraTerms?: Array<{ coeff: number; label: string }>;
 }
 
 export interface GeneratedProblem {
