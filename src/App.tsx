@@ -15,6 +15,7 @@ import { LogicTreeMap } from './components/LogicTreeMap';
 import { TutorReportModal } from './components/TutorReportModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { PixelAvatar, CharacterChoice } from './components/PixelAvatar';
+import { VisualLessonPanel } from './components/VisualLessonPanel';
 import {
   Zap,
   GitBranch,
@@ -32,6 +33,8 @@ import {
   RefreshCw,
   Volume2,
   Accessibility,
+  BookOpen,
+  Dumbbell,
 } from 'lucide-react';
 
 type GameMode = 'LOGIC_TREE' | 'MATH_RUSH';
@@ -110,6 +113,7 @@ export function App() {
   });
 
   // Problem & Interaction state
+  const [stageView, setStageView] = useState<'LESSON' | 'PRACTICE'>('LESSON');
   const [problem, setProblem] = useState<GeneratedProblem | null>(null);
   const [userInput, setUserInput] = useState<string>('');
   const [activeStrategy, setActiveStrategy] = useState<StrategyActionId | null>(null);
@@ -245,6 +249,7 @@ export function App() {
     const firstNode = firstDomain?.nodes[0];
     setCurrentNodeId(firstNode?.id ?? '');
     setActiveDetour(null);
+    if (mode === 'LOGIC_TREE') setStageView('LESSON');
     appendLog('SYSTEM', `Switched to ${nextGradeData.label} (${firstDomain?.code ?? 'N/A'})`, 'muted');
   };
 
@@ -254,6 +259,7 @@ export function App() {
     const firstNode = nextDomain?.nodes[0];
     setCurrentNodeId(firstNode?.id ?? '');
     setActiveDetour(null);
+    if (mode === 'LOGIC_TREE') setStageView('LESSON');
     appendLog('DOMAIN', `Selected ${nextDomain?.code ?? newDomainId}`, 'muted');
   };
 
@@ -291,6 +297,7 @@ export function App() {
 
   const startMathRush = () => {
     setMode('MATH_RUSH');
+    setStageView('PRACTICE');
     setScore(0);
     setStreak(0);
     setBestStreak(0);
@@ -707,14 +714,43 @@ export function App() {
               <div className="my-auto text-center py-12 space-y-3">
                 <p className="pixel-header text-sm text-cyber-amber">{gradeData.label.toUpperCase()} // READY FOR PLUG-IN</p>
                 <p className="font-math text-sm text-cyber-muted max-w-md mx-auto">
-                  {gradeData.statusNote}. Select Grades K, 1, or 2 in the top dropdown to play full MDE-aligned modules now!
+                  {gradeData.statusNote}. Select Grades K through 5 in the top dropdown to play full MDE-aligned modules now!
                 </p>
               </div>
+            ) : stageView === 'LESSON' && currentNode && !activeDetour && mode === 'LOGIC_TREE' ? (
+              <VisualLessonPanel
+                node={currentNode}
+                domainName={domainData?.name ?? ''}
+                onStartPractice={() => {
+                  setStageView('PRACTICE');
+                  appendLog('PRACTICE', `Started practice on ${currentNode.shortLabel}`, 'cyan');
+                }}
+                onLogInteraction={(msg) => appendLog('LESSON', msg, 'amber')}
+              />
             ) : (
               <>
                 {/* Problem Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
+                    {mode === 'LOGIC_TREE' && !activeDetour && (
+                      <div className="flex rounded-md border border-cyber-border bg-[#090d16] p-0.5 mr-1">
+                        <button
+                          type="button"
+                          onClick={() => setStageView('LESSON')}
+                          className="px-2 py-0.5 rounded text-[10px] font-math text-cyber-muted hover:text-cyber-amber flex items-center gap-1"
+                        >
+                          <BookOpen className="w-3 h-3" />
+                          LESSON
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2 py-0.5 rounded text-[10px] font-math bg-cyber-cyan/20 text-cyber-cyan font-bold flex items-center gap-1"
+                        >
+                          <Dumbbell className="w-3 h-3" />
+                          PRACTICE
+                        </button>
+                      </div>
+                    )}
                     <span className="px-2 py-0.5 rounded bg-cyber-cyan/15 border border-cyber-cyan/40 text-cyber-cyan font-math text-xs font-bold">
                       {problem.standardCode}
                     </span>
@@ -982,11 +1018,13 @@ export function App() {
             onSelectNode={(nodeId) => {
               setCurrentNodeId(nodeId);
               setActiveDetour(null);
+              if (mode === 'LOGIC_TREE') setStageView('LESSON');
               appendLog('JUMP', `Moved HEAD to node ${nodeId}`, 'amber');
             }}
             onSelectDetour={(nodeId, detour) => {
               setCurrentNodeId(nodeId);
               setActiveDetour(detour);
+              setStageView('PRACTICE');
               appendLog('DETOUR', `Entered diagnostic detour: ${detour.title}`, 'coral');
             }}
           />
