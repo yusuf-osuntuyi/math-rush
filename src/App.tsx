@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ALL_GRADES,
   getGradeCurriculum,
@@ -31,7 +31,6 @@ import {
   Sparkles,
   Grid,
   CheckCircle2,
-  Terminal,
   RefreshCw,
   Volume2,
   VolumeX,
@@ -45,14 +44,6 @@ import {
 } from 'lucide-react';
 
 type GameMode = 'LOGIC_TREE' | 'MATH_RUSH';
-
-interface StepLogItem {
-  id: string;
-  time: string;
-  tag: string;
-  message: string;
-  tone: 'cyan' | 'amber' | 'coral' | 'muted';
-}
 
 const STORAGE_KEYS = {
   BEST_SCORE: 'math_rush_best_score_v1',
@@ -184,22 +175,9 @@ export function App() {
   });
   const [lastPoints, setLastPoints] = useState<number | null>(null);
 
-  // Live Step Log
-  const [stepLogs, setStepLogs] = useState<StepLogItem[]>([]);
-  const logEndRef = useRef<HTMLDivElement | null>(null);
-
-  const appendLog = useCallback((tag: string, message: string, tone: StepLogItem['tone'] = 'cyan') => {
-    const now = new Date();
-    const time = now.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    setStepLogs((prev) => [
-      ...prev.slice(-40),
-      { id: `${Date.now()}-${Math.random()}`, time, tag, message, tone },
-    ]);
+  const appendLog = useCallback((_tag: string, _message: string, _tone: 'cyan' | 'amber' | 'coral' | 'muted' = 'cyan') => {
+    // Live step log panel removed; hook kept as no-op for child callbacks
   }, []);
-
-  useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [stepLogs]);
 
   // Persist completed nodes, misconceptions, leaderboard
   useEffect(() => {
@@ -1255,45 +1233,6 @@ export function App() {
                 </div>
               </div>
             )}
-          </div>
-
-          {/* 5. BOTTOM-LEFT LIVE STEP LOG */}
-          <div className="rounded-xl border border-cyber-border bg-cyber-panel/95 overflow-hidden">
-            <div className="px-3 py-1.5 border-b border-cyber-border bg-cyber-panelAlt/70 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-cyber-cyan" />
-                <span className="pixel-header text-[9px] text-cyber-cyan">LIVE STEP LOG</span>
-              </div>
-              <span className="text-[10px] font-math text-cyber-muted">REAL-TIME DECOMPOSITION TRACE</span>
-            </div>
-            <div className="h-20 sm:h-28 overflow-y-auto px-3 py-2 space-y-1 font-math text-[11px] sm:text-xs bg-[#090d16]/80">
-              {stepLogs.length === 0 ? (
-                <div className="text-cyber-muted">
-                  &gt; Ready. Use keys [1]-[5] or tap a Strategy Card below to decompose numbers.
-                </div>
-              ) : (
-                stepLogs.map((item) => (
-                  <div key={item.id} className="flex items-start gap-2 leading-snug">
-                    <span className="text-cyber-muted shrink-0">[{item.time}]</span>
-                    <span
-                      className={`font-bold shrink-0 ${
-                        item.tone === 'cyan'
-                          ? 'text-cyber-cyan'
-                          : item.tone === 'amber'
-                          ? 'text-cyber-amber'
-                          : item.tone === 'coral'
-                          ? 'text-cyber-coral'
-                          : 'text-cyber-muted'
-                      }`}
-                    >
-                      {item.tag}:
-                    </span>
-                    <span className="text-cyber-text/90">{item.message}</span>
-                  </div>
-                ))
-              )}
-              <div ref={logEndRef} />
-            </div>
           </div>
         </section>
 
