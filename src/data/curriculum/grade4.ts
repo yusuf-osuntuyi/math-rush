@@ -184,10 +184,18 @@ const g4OaNodes: CurriculumNode[] = [
     description: 'Determine whether a whole number (1–100) is prime (exactly 2 factors) or composite.',
     tutorTip: 'Prime = only 1 × itself! Watch out for 9, 15, 21, 27 (odd but composite!).',
     generateProblem: () => {
-      const primes = [11, 13, 17, 19, 23, 29];
-      const composites = [15, 21, 27, 33, 35, 39];
+      const primes = [7, 11, 13, 17];
+      const composites = [
+        { n: 15, rows: 3, cols: 5 },
+        { n: 21, rows: 3, cols: 7 },
+        { n: 27, rows: 3, cols: 9 },
+        { n: 35, rows: 5, cols: 7 },
+      ];
       const isPrime = randInt(0, 1) === 1;
-      const n = isPrime ? pickRandom(primes) : pickRandom(composites);
+      const chosenComp = pickRandom(composites);
+      const n = isPrime ? pickRandom(primes) : chosenComp.n;
+      const rows = isPrime ? 1 : chosenComp.rows;
+      const cols = isPrime ? n : chosenComp.cols;
       return {
         id: uid('prob'),
         standardCode: '4.OA.4',
@@ -198,7 +206,7 @@ const g4OaNodes: CurriculumNode[] = [
         inputMode: 'choice',
         visualModel: 'array-grid',
         alternateVisuals: ['array-grid'],
-        visualData: { rows: isPrime ? 1 : 3, cols: isPrime ? Math.min(n, 10) : Math.min(n / 3, 10) },
+        visualData: { rows, cols },
         nextStepPrompt: `Check if 2, 3, or 5 divides ${n} evenly.`,
         hint: isPrime ? `${n} only has 1 × ${n} → PRIME.` : `${n} is divisible by 3 or 5 → COMPOSITE.`,
         strategies: {
@@ -771,7 +779,7 @@ const g4MdGNodes: CurriculumNode[] = [
         inputMode: 'number',
         visualModel: 'array-grid',
         alternateVisuals: ['array-grid'],
-        visualData: { rows: w, cols: Math.min(l, 10) },
+        visualData: { rows: w, cols: l },
         nextStepPrompt: `Divide ${area} by ${l}.`,
         hint: `${l} × ${w} = ${area}, so Width = ${w} m.`,
         strategies: {

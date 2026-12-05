@@ -465,15 +465,21 @@ export const ManipulativeCanvas: React.FC<ManipulativeCanvasProps> = ({
     const rows = data.rows ?? 3;
     const cols = data.cols ?? 4;
     const litRows = Math.min(rows, Math.max(1, demoStep));
+    const tileSize =
+      cols > 12
+        ? 'w-3.5 h-3.5 sm:w-4 sm:h-4'
+        : cols > 8
+        ? 'w-5 h-5 sm:w-6 sm:h-6'
+        : 'w-7 h-7 sm:w-8 sm:h-8';
 
     return (
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-2 max-w-full overflow-x-auto">
         <div className="flex flex-col gap-1.5 p-3 rounded-lg border border-cyber-cyan/40 bg-[#090d16]/90">
           {Array.from({ length: rows }).map((_, r) => {
             const isRowLit = r < litRows;
             const isSelected = tappedIndex === r;
             return (
-              <div key={r} className="flex items-center gap-1.5">
+              <div key={r} className="flex items-center gap-1">
                 {Array.from({ length: cols }).map((__, c) => (
                   <button
                     key={c}
@@ -482,7 +488,7 @@ export const ManipulativeCanvas: React.FC<ManipulativeCanvasProps> = ({
                       setTappedIndex(r);
                       onLogInteraction?.(`Highlighted Row ${r + 1} (${cols} tiles)`);
                     }}
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded border transition-all duration-300 ${
+                    className={`${tileSize} rounded border transition-all duration-300 shrink-0 ${
                       isSelected
                         ? 'bg-cyber-amber/40 border-cyber-amber scale-105'
                         : isRowLit

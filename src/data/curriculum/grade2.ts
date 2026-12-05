@@ -190,9 +190,9 @@ const g2OaNodes: CurriculumNode[] = [
         answer: isEven ? 'EVEN' : 'ODD',
         choices: ['EVEN', 'ODD'],
         inputMode: 'choice',
-        visualModel: 'array-grid',
-        alternateVisuals: ['array-grid', 'ten-frame'],
-        visualData: { rows: 2, cols: half },
+        visualModel: 'ten-frame',
+        alternateVisuals: ['ten-frame', 'number-bond'],
+        visualData: { a: half, b: isEven ? half : half + 1, target: 20 },
         nextStepPrompt: `Check if ${n} = equal + equal (${half} + ${half} = ${half * 2}).`,
         hint: isEven ? `${n} = ${half} + ${half} (no leftover → EVEN).` : `${n} = ${half} + ${half} + 1 (1 leftover → ODD).`,
         strategies: {

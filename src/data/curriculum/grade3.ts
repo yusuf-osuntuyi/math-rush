@@ -124,7 +124,7 @@ const g3OaNodes: CurriculumNode[] = [
         inputMode: 'number',
         visualModel: 'array-grid',
         alternateVisuals: ['array-grid', 'number-line'],
-        visualData: { rows: Math.min(groups, 6), cols: Math.min(size, 8) },
+        visualData: { rows: groups, cols: size },
         nextStepPrompt: `Multiply ${groups} groups of ${size}.`,
         hint: `${groups} × ${size} = ${ans}.`,
         strategies: {
