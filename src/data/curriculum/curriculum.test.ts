@@ -2,18 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { ALL_GRADES, CURRICULUM_REGISTRY } from './curriculumRegistry';
 
 describe('Math Rush MDE K-8 Curriculum Registry', () => {
-  it('registers all grades K through 8 with K-2 active and 3-8 ready', () => {
+  it('registers all grades K through 8 with K-5 active and 6-8 ready', () => {
     expect(ALL_GRADES.map((g) => g.grade)).toEqual(['K', '1', '2', '3', '4', '5', '6', '7', '8']);
-    expect(CURRICULUM_REGISTRY['K'].isActive).toBe(true);
-    expect(CURRICULUM_REGISTRY['1'].isActive).toBe(true);
-    expect(CURRICULUM_REGISTRY['2'].isActive).toBe(true);
-    for (const g of ['3', '4', '5', '6', '7', '8'] as const) {
+    for (const g of ['K', '1', '2', '3', '4', '5'] as const) {
+      expect(CURRICULUM_REGISTRY[g].isActive).toBe(true);
+    }
+    for (const g of ['6', '7', '8'] as const) {
       expect(CURRICULUM_REGISTRY[g].isActive).toBe(false);
     }
   });
 
-  it('has 6 to 8 main-trunk nodes per domain in K, 1, and 2 with working dynamic generators', () => {
-    for (const g of ['K', '1', '2'] as const) {
+  it('has 6 to 8 main-trunk nodes per domain in K through 5 with working dynamic generators', () => {
+    for (const g of ['K', '1', '2', '3', '4', '5'] as const) {
       const grade = CURRICULUM_REGISTRY[g];
       expect(grade.domains.length).toBeGreaterThanOrEqual(3);
       for (const domain of grade.domains) {
