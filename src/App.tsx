@@ -1,0 +1,1117 @@
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  ALL_GRADES,
+  getGradeCurriculum,
+  GradeId,
+  GeneratedProblem,
+  DetourNode,
+  StrategyActionId,
+  MisconceptionLogEntry,
+  LeaderboardEntry,
+  VisualModelType,
+} from './data/curriculum/curriculumRegistry';
+import { ManipulativeCanvas } from './components/ManipulativeCanvas';
+import { LogicTreeMap } from './components/LogicTreeMap';
+import { TutorReportModal } from './components/TutorReportModal';
+import { LeaderboardModal } from './components/LeaderboardModal';
+import { PixelAvatar, CharacterChoice } from './components/PixelAvatar';
+import {
+  Zap,
+  GitBranch,
+  Timer,
+  GraduationCap,
+  Trophy,
+  AlertTriangle,
+  Eye,
+  Lightbulb,
+  Layers,
+  Sparkles,
+  Grid,
+  CheckCircle2,
+  Terminal,
+  RefreshCw,
+  Volume2,
+  Accessibility,
+} from 'lucide-react';
+
+type GameMode = 'LOGIC_TREE' | 'MATH_RUSH';
+
+interface StepLogItem {
+  id: string;
+  time: string;
+  tag: string;
+  message: string;
+  tone: 'cyan' | 'amber' | 'coral' | 'muted';
+}
+
+const STORAGE_KEYS = {
+  BEST_SCORE: 'math_rush_best_score_v1',
+  LEADERBOARD: 'math_rush_leaderboard_v1',
+  MISCONCEPTIONS: 'math_rush_misconceptions_v1',
+  COMPLETED: 'math_rush_completed_nodes_v1',
+  CHARACTER: 'math_rush_character_v1',
+  ACCESS_PROFILE: 'math_rush_access_profile_v1',
+};
+
+interface AccessProfile {
+  dyscalculia: boolean;
+  dysgraphia: boolean;
+  dyspraxia: boolean;
+}
+
+const DEFAULT_LEADERBOARD: LeaderboardEntry[] = [
+  { id: 'seed-1', name: 'BasicMathGuy', score: 1450, grade: '2', streak: 9, date: '2026-12-01' },
+  { id: 'seed-2', name: 'TenFrameAce', score: 1120, grade: '1', streak: 7, date: '2026-12-02' },
+  { id: 'seed-3', name: 'NumberBondKid', score: 850, grade: 'K', streak: 6, date: '2026-12-03' },
+];
+
+function formatTimer(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function getMultiplier(streak: number): number {
+  if (streak >= 8) return 5;
+  if (streak >= 5) return 3;
+  if (streak >= 2) return 2;
+  return 1;
+}
+
+export function App() {
+  const [mode, setMode] = useState<GameMode>('LOGIC_TREE');
+  const [grade, setGrade] = useState<GradeId>('1');
+  const gradeData = useMemo(() => getGradeCurriculum(grade), [grade]);
+
+  const [domainId, setDomainId] = useState<string>(gradeData.domains[0]?.id ?? '');
+  const domainData = useMemo(
+    () => gradeData.domains.find((d) => d.id === domainId) ?? gradeData.domains[0],
+    [gradeData, domainId]
+  );
+
+  const [currentNodeId, setCurrentNodeId] = useState<string>(domainData?.nodes[0]?.id ?? '');
+  const currentNode = useMemo(
+    () => domainData?.nodes.find((n) => n.id === currentNodeId) ?? domainData?.nodes[0],
+    [domainData, currentNodeId]
+  );
+
+  // Active detour (when student enters a diagnostic detour branch)
+  const [activeDetour, setActiveDetour] = useState<DetourNode | null>(null);
+  const [triggeredDetours, setTriggeredDetours] = useState<Record<string, DetourNode>>({});
+
+  // Completed nodes persisted in localStorage
+  const [completedNodeIds, setCompletedNodeIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.COMPLETED);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Problem & Interaction state
+  const [problem, setProblem] = useState<GeneratedProblem | null>(null);
+  const [userInput, setUserInput] = useState<string>('');
+  const [activeStrategy, setActiveStrategy] = useState<StrategyActionId | null>(null);
+  const [visualIndex, setVisualIndex] = useState<number>(0);
+  const [feedback, setFeedback] = useState<{ tone: 'cyan' | 'coral'; text: string } | null>(null);
+
+  // Score, Streak & Math Rush 90s state
+  const [score, setScore] = useState<number>(0);
+  const [streak, setStreak] = useState<number>(0);
+  const [bestStreak, setBestStreak] = useState<number>(0);
+  const [timeLeft, setTimeLeft] = useState<number>(90);
+  const [rushActive, setRushActive] = useState<boolean>(false);
+  const [rushFinished, setRushFinished] = useState<boolean>(false);
+  const [playerName, setPlayerName] = useState<string>('Player 1');
+
+  const [bestScore, setBestScore] = useState<number>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.BEST_SCORE);
+    return saved ? Number(saved) : 0;
+  });
+
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.LEADERBOARD);
+      return saved ? JSON.parse(saved) : DEFAULT_LEADERBOARD;
+    } catch {
+      return DEFAULT_LEADERBOARD;
+    }
+  });
+
+  const [misconceptions, setMisconceptions] = useState<MisconceptionLogEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.MISCONCEPTIONS);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Tutor tools
+  const [tutorMode, setTutorMode] = useState<boolean>(false);
+  const [showHint, setShowHint] = useState<boolean>(false);
+  const [reportOpen, setReportOpen] = useState<boolean>(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
+
+  // Character Choice (Young Boy or Young Girl) & Neurodivergent Support
+  const [character, setCharacter] = useState<CharacterChoice>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.CHARACTER);
+    return saved === 'girl' ? 'girl' : 'boy';
+  });
+  const [accessProfile, setAccessProfile] = useState<AccessProfile>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.ACCESS_PROFILE);
+      return saved ? JSON.parse(saved) : { dyscalculia: false, dysgraphia: false, dyspraxia: false };
+    } catch {
+      return { dyscalculia: false, dysgraphia: false, dyspraxia: false };
+    }
+  });
+  const [lastPoints, setLastPoints] = useState<number | null>(null);
+
+  // Live Step Log
+  const [stepLogs, setStepLogs] = useState<StepLogItem[]>([]);
+  const logEndRef = useRef<HTMLDivElement | null>(null);
+
+  const appendLog = useCallback((tag: string, message: string, tone: StepLogItem['tone'] = 'cyan') => {
+    const now = new Date();
+    const time = now.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setStepLogs((prev) => [
+      ...prev.slice(-40),
+      { id: `${Date.now()}-${Math.random()}`, time, tag, message, tone },
+    ]);
+  }, []);
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [stepLogs]);
+
+  // Persist completed nodes, misconceptions, leaderboard
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.COMPLETED, JSON.stringify(completedNodeIds));
+  }, [completedNodeIds]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.MISCONCEPTIONS, JSON.stringify(misconceptions));
+  }, [misconceptions]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(leaderboard));
+  }, [leaderboard]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.CHARACTER, character);
+  }, [character]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.ACCESS_PROFILE, JSON.stringify(accessProfile));
+  }, [accessProfile]);
+
+  const speakProblem = useCallback(() => {
+    if (!problem || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(`${problem.prompt}. ${problem.nextStepPrompt}`);
+    utter.rate = 0.92;
+    window.speechSynthesis.speak(utter);
+    appendLog('AUDIO', 'Read problem aloud for auditory support', 'muted');
+  }, [problem, appendLog]);
+
+  // Load fresh problem whenever node or detour changes
+  const loadFreshProblem = useCallback(
+    (node = currentNode, detour = activeDetour) => {
+      if (detour) {
+        const p = detour.generateProblem();
+        setProblem(p);
+      } else if (node) {
+        const p = node.generateProblem();
+        setProblem(p);
+      } else {
+        setProblem(null);
+      }
+      setUserInput('');
+      setActiveStrategy(null);
+      setVisualIndex(0);
+      setFeedback(null);
+    },
+    [currentNode, activeDetour]
+  );
+
+  // Sync domain when grade changes
+  const handleGradeChange = (newGrade: GradeId) => {
+    setGrade(newGrade);
+    const nextGradeData = getGradeCurriculum(newGrade);
+    const firstDomain = nextGradeData.domains[0];
+    setDomainId(firstDomain?.id ?? '');
+    const firstNode = firstDomain?.nodes[0];
+    setCurrentNodeId(firstNode?.id ?? '');
+    setActiveDetour(null);
+    appendLog('SYSTEM', `Switched to ${nextGradeData.label} (${firstDomain?.code ?? 'N/A'})`, 'muted');
+  };
+
+  const handleDomainChange = (newDomainId: string) => {
+    setDomainId(newDomainId);
+    const nextDomain = gradeData.domains.find((d) => d.id === newDomainId);
+    const firstNode = nextDomain?.nodes[0];
+    setCurrentNodeId(firstNode?.id ?? '');
+    setActiveDetour(null);
+    appendLog('DOMAIN', `Selected ${nextDomain?.code ?? newDomainId}`, 'muted');
+  };
+
+  useEffect(() => {
+    loadFreshProblem(currentNode, activeDetour);
+  }, [currentNodeId, activeDetour, domainId, grade]);
+
+  // Math Rush 90s countdown timer
+  useEffect(() => {
+    if (mode !== 'MATH_RUSH' || !rushActive) return;
+    if (timeLeft <= 0) {
+      setRushActive(false);
+      setRushFinished(true);
+      appendLog('RUSH END', `Time up! Final Score: ${score} pts`, 'amber');
+      if (score > bestScore) {
+        setBestScore(score);
+        localStorage.setItem(STORAGE_KEYS.BEST_SCORE, String(score));
+      }
+      if (score > 0) {
+        const newEntry: LeaderboardEntry = {
+          id: `${Date.now()}`,
+          name: playerName.trim() || 'Player 1',
+          score,
+          grade,
+          streak: bestStreak,
+          date: new Date().toISOString().slice(0, 10),
+        };
+        setLeaderboard((prev) => [...prev, newEntry].sort((a, b) => b.score - a.score).slice(0, 10));
+      }
+      return;
+    }
+    const timer = window.setInterval(() => setTimeLeft((t) => t - 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [mode, rushActive, timeLeft, score, bestScore, bestStreak, grade, playerName, appendLog]);
+
+  const startMathRush = () => {
+    setMode('MATH_RUSH');
+    setScore(0);
+    setStreak(0);
+    setBestStreak(0);
+    setTimeLeft(90);
+    setRushActive(true);
+    setRushFinished(false);
+    setActiveDetour(null);
+    loadFreshProblem(currentNode, null);
+    appendLog('RUSH 90s', 'Countdown started! 1:30 on the clock.', 'amber');
+  };
+
+  const activeVisualModel: VisualModelType = useMemo(() => {
+    if (!problem) return 'ten-frame';
+    const list = problem.alternateVisuals.length > 0 ? problem.alternateVisuals : [problem.visualModel];
+    return list[visualIndex % list.length] ?? problem.visualModel;
+  }, [problem, visualIndex]);
+
+  // Strategy Card Handlers [1] - [5]
+  const handleStrategyAction = useCallback(
+    (action: StrategyActionId, submittedOverride?: string) => {
+      if (!problem) return;
+
+      if (action === 'SPLIT' || action === 'MAKE_10' || action === 'FRIENDLY_CHUNKS') {
+        setActiveStrategy(action);
+        const strat = problem.strategies[action];
+        appendLog(action, `${strat.label}: ${strat.transformedExpression} — ${strat.explanation}`, 'cyan');
+        return;
+      }
+
+      if (action === 'VISUAL_MODEL') {
+        const nextIdx = visualIndex + 1;
+        setVisualIndex(nextIdx);
+        const list = problem.alternateVisuals.length > 0 ? problem.alternateVisuals : [problem.visualModel];
+        const nextModel = list[nextIdx % list.length];
+        appendLog('VISUAL', `Switched manipulative view to ${nextModel.toUpperCase()}`, 'amber');
+        return;
+      }
+
+      if (action === 'LOCK_IN') {
+        const answerToCheck = (submittedOverride ?? userInput).trim();
+        if (!answerToCheck) {
+          setFeedback({ tone: 'coral', text: 'Enter or select an answer before locking in!' });
+          return;
+        }
+
+        const normalizedUser = answerToCheck.toLowerCase();
+        const normalizedExpected = problem.answer.toLowerCase();
+        const isCorrect =
+          normalizedUser === normalizedExpected ||
+          (problem.acceptableAnswers ?? []).some((a) => a.toLowerCase() === normalizedUser);
+
+        if (isCorrect) {
+          const nextStreak = streak + 1;
+          const mult = mode === 'MATH_RUSH' ? getMultiplier(nextStreak) : 1;
+          const points = 100 * mult;
+          setScore((s) => s + points);
+          setStreak(nextStreak);
+          setBestStreak((b) => Math.max(b, nextStreak));
+          setLastPoints(points);
+          setTimeout(() => setLastPoints(null), 900);
+          setFeedback({
+            tone: 'cyan',
+            text: `LOCKED IN! +${points} PTS${mult > 1 ? ` (${mult}x COMBO!)` : ''}`,
+          });
+          appendLog('LOCK IN ✓', `${problem.expression} → ${answerToCheck} (+${points} pts)`, 'cyan');
+
+          if (activeDetour && currentNode) {
+            // Cleared detour!
+            setTriggeredDetours((prev) => {
+              const copy = { ...prev };
+              delete copy[currentNode.id];
+              return copy;
+            });
+            setActiveDetour(null);
+            appendLog('DETOUR CLEARED', `Back on main trunk: ${currentNode.shortLabel}`, 'cyan');
+            setTimeout(() => loadFreshProblem(currentNode, null), 650);
+            return;
+          }
+
+          if (currentNode && !completedNodeIds.includes(currentNode.id)) {
+            setCompletedNodeIds((prev) => [...prev, currentNode.id]);
+          }
+
+          // Advance in Math Rush or stay/advance cleanly
+          setTimeout(() => {
+            if (mode === 'MATH_RUSH' && domainData && domainData.nodes.length > 0) {
+              const randomNode = domainData.nodes[Math.floor(Math.random() * domainData.nodes.length)];
+              setCurrentNodeId(randomNode.id);
+              loadFreshProblem(randomNode, null);
+            } else {
+              loadFreshProblem(currentNode, null);
+            }
+          }, 650);
+        } else {
+          // Wrong answer -> trigger diagnostic detour in Logic Tree Mode!
+          setStreak(0);
+          setFeedback({
+            tone: 'coral',
+            text: `Not quite (${answerToCheck}). Check the Logic Tree for a diagnostic detour!`,
+          });
+          appendLog('MISCONCEPTION', `Answered "${answerToCheck}" for ${problem.expression}`, 'coral');
+
+          if (currentNode && !activeDetour) {
+            const diagnosedId = problem.diagnoseMisconception?.(answerToCheck);
+            const matchedDetour =
+              currentNode.detours.find((d) => d.misconceptionId === diagnosedId) ?? currentNode.detours[0];
+
+            if (matchedDetour) {
+              setTriggeredDetours((prev) => ({ ...prev, [currentNode.id]: matchedDetour }));
+              const logEntry: MisconceptionLogEntry = {
+                id: `${Date.now()}`,
+                timestamp: Date.now(),
+                grade,
+                domainId: domainData?.code ?? domainId,
+                nodeId: currentNode.id,
+                nodeTitle: currentNode.title,
+                detourId: matchedDetour.id,
+                misconceptionLabel: matchedDetour.misconceptionLabel,
+                problemExpression: problem.expression,
+                studentAnswer: answerToCheck,
+                expectedAnswer: problem.answer,
+              };
+              setMisconceptions((prev) => [logEntry, ...prev].slice(0, 50));
+
+              if (mode === 'LOGIC_TREE') {
+                setActiveDetour(matchedDetour);
+                appendLog('DETOUR BRANCH', `Branched to: ${matchedDetour.title}`, 'coral');
+              }
+            }
+          }
+        }
+      }
+    },
+    [
+      problem,
+      visualIndex,
+      userInput,
+      streak,
+      mode,
+      activeDetour,
+      currentNode,
+      completedNodeIds,
+      domainData,
+      grade,
+      domainId,
+      appendLog,
+      loadFreshProblem,
+    ]
+  );
+
+  // Keyboard shortcuts 1-5 + Enter
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping = target?.tagName === 'INPUT' && (target as HTMLInputElement).type === 'text';
+      if (isTyping) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleStrategyAction('LOCK_IN');
+        }
+        return;
+      }
+      if (e.key === '1') handleStrategyAction('SPLIT');
+      else if (e.key === '2') handleStrategyAction('MAKE_10');
+      else if (e.key === '3') handleStrategyAction('FRIENDLY_CHUNKS');
+      else if (e.key === '4') handleStrategyAction('VISUAL_MODEL');
+      else if (e.key === '5' || e.key === 'Enter') {
+        e.preventDefault();
+        handleStrategyAction('LOCK_IN');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleStrategyAction]);
+
+  const multiplier = getMultiplier(streak);
+
+  return (
+    <div className="min-h-screen bg-[#090d16] cyber-grid text-cyber-text flex flex-col">
+      {/* 1. TOP HUD BAR */}
+      <header className="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-30">
+        {/* Brand */}
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-cyber-cyan/15 border border-cyber-cyan flex items-center justify-center shadow-cyanGlow">
+            <Zap className="w-4 h-4 text-cyber-cyan" />
+          </div>
+          <div>
+            <div className="pixel-header text-[11px] sm:text-xs text-cyber-cyan leading-tight">MATH RUSH</div>
+            <div className="text-[10px] font-math text-cyber-amber tracking-wider">THE BASIC MATH GUY</div>
+          </div>
+        </div>
+
+        {/* Mode Switcher & Selectors */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border border-cyber-border bg-[#090d16] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('LOGIC_TREE');
+                setRushActive(false);
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-math font-bold flex items-center gap-1 transition ${
+                mode === 'LOGIC_TREE'
+                  ? 'bg-cyber-cyan text-[#090d16]'
+                  : 'text-cyber-muted hover:text-white'
+              }`}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              LOGIC TREE
+            </button>
+            <button
+              type="button"
+              onClick={startMathRush}
+              className={`px-2.5 py-1 rounded-md text-xs font-math font-bold flex items-center gap-1 transition ${
+                mode === 'MATH_RUSH'
+                  ? 'bg-cyber-amber text-[#090d16]'
+                  : 'text-cyber-muted hover:text-white'
+              }`}
+            >
+              <Timer className="w-3.5 h-3.5" />
+              MATH RUSH 90s
+            </button>
+          </div>
+
+          {/* Grade Dropdown K-8 */}
+          <select
+            aria-label="Select Grade"
+            value={grade}
+            onChange={(e) => handleGradeChange(e.target.value as GradeId)}
+            className="bg-[#090d16] border border-cyber-border rounded-lg px-2.5 py-1.5 text-xs font-math text-cyber-text focus:border-cyber-cyan outline-none"
+          >
+            {ALL_GRADES.map((g) => (
+              <option key={g.grade} value={g.grade}>
+                {g.label} {g.isActive ? '● ACTIVE' : '○ READY'}
+              </option>
+            ))}
+          </select>
+
+          {/* Domain Selector */}
+          <select
+            aria-label="Select Domain"
+            value={domainData?.id ?? ''}
+            onChange={(e) => handleDomainChange(e.target.value)}
+            className="bg-[#090d16] border border-cyber-border rounded-lg px-2.5 py-1.5 text-xs font-math text-cyber-cyan focus:border-cyber-cyan outline-none max-w-[200px]"
+          >
+            {gradeData.domains.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.code} — {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Score / Timer / Tutor Mode */}
+        <div className="flex items-center gap-2 ml-auto sm:ml-0">
+          {mode === 'MATH_RUSH' && (
+            <div
+              className={`px-2.5 py-1 rounded-lg border font-math text-sm font-bold flex items-center gap-1.5 ${
+                timeLeft <= 15
+                  ? 'border-cyber-coral text-cyber-coral bg-cyber-coral/15 animate-pulse'
+                  : 'border-cyber-amber text-cyber-amber bg-cyber-amber/10'
+              }`}
+            >
+              <Timer className="w-4 h-4" />
+              {formatTimer(timeLeft)}
+            </div>
+          )}
+
+          <div className="px-2.5 py-1 rounded-lg border border-cyber-border bg-[#090d16] flex items-center gap-3 font-math text-xs">
+            <span>
+              SCORE <strong className="text-cyber-cyan">{score}</strong>
+            </span>
+            <span>
+              STREAK <strong className="text-cyber-amber">{streak}</strong>
+              {mode === 'MATH_RUSH' && multiplier > 1 && (
+                <span className="ml-1 px-1 rounded bg-cyber-amber text-[#090d16] font-bold">{multiplier}x</span>
+              )}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCharacter((c) => (c === 'boy' ? 'girl' : 'boy'))}
+            title="Switch Character (Young Boy / Young Girl)"
+            className="px-2 py-1 rounded-lg border border-cyber-cyan/50 bg-[#090d16] hover:border-cyber-cyan flex items-center gap-1.5 transition"
+          >
+            <PixelAvatar character={character} size={22} />
+            <span className="text-[11px] font-math font-bold text-cyber-cyan uppercase">
+              {character === 'boy' ? 'BOY' : 'GIRL'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLeaderboardOpen(true)}
+            title="Class Leaderboard"
+            className="p-1.5 rounded-lg border border-cyber-border bg-[#090d16] text-cyber-amber hover:border-cyber-amber transition"
+          >
+            <Trophy className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTutorMode((v) => !v)}
+            className={`px-2.5 py-1.5 rounded-lg border text-xs font-math font-bold flex items-center gap-1.5 transition ${
+              tutorMode
+                ? 'bg-cyber-amber/20 border-cyber-amber text-cyber-amber shadow-amberGlow'
+                : 'bg-[#090d16] border-cyber-border text-cyber-muted hover:text-white'
+            }`}
+          >
+            <GraduationCap className="w-4 h-4" />
+            TUTOR MODE
+          </button>
+
+          {tutorMode && (
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="px-2.5 py-1.5 rounded-lg border border-cyber-coral/70 bg-cyber-coral/15 text-cyber-coral text-xs font-math font-bold flex items-center gap-1"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              REPORT ({misconceptions.length})
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* NEURODIVERGENT ACCESSIBILITY & CHARACTER BAR */}
+      <div className="border-b border-cyber-border/70 bg-[#0b101b] px-3 py-1.5">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1 text-[10px] font-math text-cyber-muted uppercase">
+              <Accessibility className="w-3.5 h-3.5 text-cyber-cyan" />
+              Support Modes:
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setAccessProfile((p) => ({ ...p, dyscalculia: !p.dyscalculia }))
+              }
+              className={`px-2 py-0.5 rounded border text-[11px] font-math transition ${
+                accessProfile.dyscalculia
+                  ? 'bg-cyber-cyan/20 border-cyber-cyan text-cyber-cyan font-bold'
+                  : 'border-cyber-border text-cyber-muted hover:text-white'
+              }`}
+            >
+              DYSCALCULIA {accessProfile.dyscalculia ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setAccessProfile((p) => ({ ...p, dysgraphia: !p.dysgraphia }))
+              }
+              className={`px-2 py-0.5 rounded border text-[11px] font-math transition ${
+                accessProfile.dysgraphia
+                  ? 'bg-cyber-amber/20 border-cyber-amber text-cyber-amber font-bold'
+                  : 'border-cyber-border text-cyber-muted hover:text-white'
+              }`}
+            >
+              DYSGRAPHIA {accessProfile.dysgraphia ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setAccessProfile((p) => ({ ...p, dyspraxia: !p.dyspraxia }))
+              }
+              className={`px-2 py-0.5 rounded border text-[11px] font-math transition ${
+                accessProfile.dyspraxia
+                  ? 'bg-cyber-cyan/20 border-cyber-cyan text-cyber-cyan font-bold'
+                  : 'border-cyber-border text-cyber-muted hover:text-white'
+              }`}
+            >
+              DYSPRAXIA {accessProfile.dyspraxia ? 'ON' : 'OFF'}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] font-math text-cyber-muted">
+            <span>HERO:</span>
+            <button
+              type="button"
+              onClick={() => setCharacter('boy')}
+              className={`px-2 py-0.5 rounded border flex items-center gap-1 ${
+                character === 'boy'
+                  ? 'border-cyber-cyan bg-cyber-cyan/15 text-cyber-cyan font-bold'
+                  : 'border-cyber-border text-cyber-muted'
+              }`}
+            >
+              <PixelAvatar character="boy" size={16} />
+              Young Boy
+            </button>
+            <button
+              type="button"
+              onClick={() => setCharacter('girl')}
+              className={`px-2 py-0.5 rounded border flex items-center gap-1 ${
+                character === 'girl'
+                  ? 'border-cyber-amber bg-cyber-amber/15 text-cyber-amber font-bold'
+                  : 'border-cyber-border text-cyber-muted'
+              }`}
+            >
+              <PixelAvatar character="girl" size={16} />
+              Young Girl
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* MAIN FOUR-PANEL ARCADE WORKSPACE */}
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-[1600px] w-full mx-auto">
+        {/* LEFT COLUMN: 2. Main Interactive Decomposition Stage + 5. Live Step Log */}
+        <section className="lg:col-span-8 flex flex-col gap-3 min-w-0">
+          {/* Interactive Decomposition Stage */}
+          <div className="flex-1 rounded-xl border border-cyber-border bg-cyber-panel/90 p-4 sm:p-5 flex flex-col justify-between gap-4 relative overflow-hidden">
+            {!gradeData.isActive || !problem ? (
+              <div className="my-auto text-center py-12 space-y-3">
+                <p className="pixel-header text-sm text-cyber-amber">{gradeData.label.toUpperCase()} // READY FOR PLUG-IN</p>
+                <p className="font-math text-sm text-cyber-muted max-w-md mx-auto">
+                  {gradeData.statusNote}. Select Grades K, 1, or 2 in the top dropdown to play full MDE-aligned modules now!
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Problem Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-cyber-cyan/15 border border-cyber-cyan/40 text-cyber-cyan font-math text-xs font-bold">
+                      {problem.standardCode}
+                    </span>
+                    <span className="text-xs font-math text-cyber-muted">
+                      {activeDetour ? (
+                        <span className="text-cyber-coral font-bold">DETOUR: {activeDetour.title}</span>
+                      ) : (
+                        currentNode?.title
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={speakProblem}
+                      title="Read Problem Aloud (Dyscalculia & Literacy Support)"
+                      className={`px-2 py-1 rounded border text-xs font-math flex items-center gap-1 transition ${
+                        accessProfile.dyscalculia
+                          ? 'border-cyber-cyan text-cyber-cyan bg-cyber-cyan/10'
+                          : 'border-cyber-border text-cyber-muted hover:text-cyber-cyan'
+                      }`}
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      READ
+                    </button>
+                    {tutorMode && (
+                      <button
+                        type="button"
+                        onClick={() => setShowHint((h) => !h)}
+                        className="px-2 py-1 rounded border border-cyber-amber/50 text-cyber-amber text-xs font-math flex items-center gap-1 hover:bg-cyber-amber/10"
+                      >
+                        <Lightbulb className="w-3.5 h-3.5" />
+                        {showHint ? 'HIDE HINT' : 'TUTOR HINT'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => loadFreshProblem(currentNode, activeDetour)}
+                      title="Generate Fresh Numbers"
+                      className="px-2 py-1 rounded border border-cyber-border text-cyber-muted hover:text-cyber-cyan hover:border-cyber-cyan/50 text-xs font-math flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      FRESH #
+                    </button>
+                  </div>
+                </div>
+
+                {/* Problem Prompt & Big Math Typography */}
+                <div className="text-center space-y-2">
+                  <p
+                    className={`text-sm sm:text-base text-cyber-text/90 max-w-2xl mx-auto ${
+                      accessProfile.dysgraphia || accessProfile.dyscalculia
+                        ? 'tracking-wider leading-relaxed font-medium'
+                        : ''
+                    }`}
+                  >
+                    {problem.prompt}
+                  </p>
+                  <div
+                    className={`math-display text-3xl sm:text-5xl font-extrabold text-cyber-cyan drop-shadow-[0_0_12px_rgba(0,245,212,0.25)] ${
+                      accessProfile.dysgraphia || accessProfile.dyscalculia
+                        ? 'tracking-[0.14em]'
+                        : 'tracking-tight'
+                    }`}
+                  >
+                    {activeStrategy && activeStrategy !== 'VISUAL_MODEL' && activeStrategy !== 'LOCK_IN'
+                      ? problem.strategies[activeStrategy].transformedExpression
+                      : problem.expression}
+                  </div>
+                  {activeStrategy && activeStrategy !== 'VISUAL_MODEL' && activeStrategy !== 'LOCK_IN' && (
+                    <div className="text-xs font-math text-cyber-amber">
+                      {problem.strategies[activeStrategy].label}: {problem.strategies[activeStrategy].explanation}
+                    </div>
+                  )}
+                </div>
+
+                {/* Interactive Visual Manipulative Canvas */}
+                <div className="rounded-xl border border-cyber-border/80 bg-[#090d16]/70 p-3 sm:p-4 flex flex-col items-center justify-center min-h-[160px]">
+                  <ManipulativeCanvas
+                    model={activeVisualModel}
+                    data={problem.visualData}
+                    activeStrategy={activeStrategy}
+                    onLogInteraction={(msg) => appendLog('MODEL', msg, 'muted')}
+                  />
+                </div>
+
+                {/* NEXT STEP Prompt & Tutor Hint */}
+                <div className="space-y-2">
+                  <div className="px-3 py-2 rounded-lg border border-cyber-cyan/30 bg-cyber-cyan/5 flex items-center gap-2 text-xs font-math">
+                    <span className="pixel-header text-[9px] text-cyber-cyan shrink-0">NEXT STEP:</span>
+                    <span className="text-cyber-text">{problem.nextStepPrompt}</span>
+                  </div>
+                  {showHint && (
+                    <div className="px-3 py-2 rounded-lg border border-cyber-amber/40 bg-cyber-amber/10 text-xs font-math text-cyber-amber">
+                      HINT: {problem.hint} {currentNode ? `(${currentNode.tutorTip})` : ''}
+                    </div>
+                  )}
+                </div>
+
+                {/* Answer Controls (Choice Buttons + Numeric Input + Dysgraphia/Dyspraxia Tap Pad) */}
+                <div className="flex flex-col items-center gap-3">
+                  {problem.choices && (
+                    <div
+                      className={`flex flex-wrap items-center justify-center w-full ${
+                        accessProfile.dyspraxia ? 'gap-3.5' : 'gap-2.5'
+                      }`}
+                    >
+                      {problem.choices.map((choice) => {
+                        const selected = userInput === choice;
+                        return (
+                          <button
+                            key={choice}
+                            type="button"
+                            onClick={() => {
+                              setUserInput(choice);
+                              handleStrategyAction('LOCK_IN', choice);
+                            }}
+                            className={`rounded-lg border font-math text-lg font-bold transition-all ${
+                              accessProfile.dyspraxia
+                                ? 'min-w-[110px] min-h-[56px] px-5 py-3 text-xl'
+                                : 'min-w-[84px] px-4 py-2.5'
+                            } ${
+                              selected
+                                ? 'bg-cyber-cyan text-[#090d16] border-cyber-cyan shadow-cyanGlow'
+                                : 'bg-cyber-panelAlt border-cyber-border text-cyber-text hover:border-cyber-cyan hover:text-cyber-cyan'
+                            }`}
+                          >
+                            {choice}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {problem.inputMode === 'number' && (
+                    <div className="flex flex-col items-center gap-2 w-full max-w-xs">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={userInput}
+                        onChange={(e) => setUserInput(e.target.value)}
+                        placeholder="Type or tap answer..."
+                        className="w-full bg-[#090d16] border-2 border-cyber-border focus:border-cyber-cyan rounded-lg px-3 py-2 font-math text-xl text-center text-cyber-cyan outline-none tracking-widest"
+                      />
+                      {(accessProfile.dysgraphia || accessProfile.dyspraxia) && (
+                        <div className="grid grid-cols-6 gap-1.5 w-full">
+                          {['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', 'CLR'].map((k) => (
+                            <button
+                              key={k}
+                              type="button"
+                              onClick={() => {
+                                if (k === 'CLR') setUserInput('');
+                                else if (k === '⌫') setUserInput((v) => v.slice(0, -1));
+                                else setUserInput((v) => v + k);
+                              }}
+                              className={`rounded border border-cyber-border bg-cyber-panelAlt hover:border-cyber-cyan font-math font-bold text-cyber-text ${
+                                accessProfile.dyspraxia ? 'min-h-[46px] text-base' : 'py-2 text-sm'
+                              }`}
+                            >
+                              {k}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {feedback && (
+                    <div
+                      className={`text-xs font-math font-bold px-3 py-1.5 rounded-lg border ${
+                        feedback.tone === 'cyan'
+                          ? 'border-cyber-cyan/60 bg-cyber-cyan/15 text-cyber-cyan'
+                          : 'border-cyber-coral/60 bg-cyber-coral/15 text-cyber-coral'
+                      }`}
+                    >
+                      {feedback.text}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Math Rush 90s Overlay when finished */}
+            {mode === 'MATH_RUSH' && rushFinished && (
+              <div className="absolute inset-0 bg-[#090d16]/92 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center gap-4 z-20">
+                <Trophy className="w-10 h-10 text-cyber-amber" />
+                <h3 className="pixel-header text-base text-cyber-amber">TIME&apos;S UP! // 90s COMPLETE</h3>
+                <div className="font-math text-3xl font-bold text-cyber-cyan">{score} PTS</div>
+                <p className="text-xs font-math text-cyber-muted">
+                  Best Streak: {bestStreak}x • Personal Best: {bestScore} PTS
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    placeholder="Your Name"
+                    className="bg-cyber-panel border border-cyber-border rounded-lg px-3 py-1.5 text-xs font-math text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={startMathRush}
+                    className="px-4 py-2 rounded-lg bg-cyber-amber text-[#090d16] font-math text-xs font-bold"
+                  >
+                    PLAY AGAIN
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 5. BOTTOM-LEFT LIVE STEP LOG */}
+          <div className="rounded-xl border border-cyber-border bg-cyber-panel/95 overflow-hidden">
+            <div className="px-3 py-1.5 border-b border-cyber-border bg-cyber-panelAlt/70 flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Terminal className="w-3.5 h-3.5 text-cyber-cyan" />
+                <span className="pixel-header text-[9px] text-cyber-cyan">LIVE STEP LOG</span>
+              </div>
+              <span className="text-[10px] font-math text-cyber-muted">REAL-TIME DECOMPOSITION TRACE</span>
+            </div>
+            <div className="h-28 overflow-y-auto px-3 py-2 space-y-1 font-math text-xs bg-[#090d16]/80">
+              {stepLogs.length === 0 ? (
+                <div className="text-cyber-muted">
+                  &gt; Ready. Use keys [1]-[5] or tap a Strategy Card below to decompose numbers.
+                </div>
+              ) : (
+                stepLogs.map((item) => (
+                  <div key={item.id} className="flex items-start gap-2 leading-snug">
+                    <span className="text-cyber-muted shrink-0">[{item.time}]</span>
+                    <span
+                      className={`font-bold shrink-0 ${
+                        item.tone === 'cyan'
+                          ? 'text-cyber-cyan'
+                          : item.tone === 'amber'
+                          ? 'text-cyber-amber'
+                          : item.tone === 'coral'
+                          ? 'text-cyber-coral'
+                          : 'text-cyber-muted'
+                      }`}
+                    >
+                      {item.tag}:
+                    </span>
+                    <span className="text-cyber-text/90">{item.message}</span>
+                  </div>
+                ))
+              )}
+              <div ref={logEndRef} />
+            </div>
+          </div>
+        </section>
+
+        {/* 3. RIGHT PANEL (LOGIC TREE MAP) */}
+        <aside className="lg:col-span-4 rounded-xl border border-cyber-border bg-cyber-panel/90 overflow-hidden flex flex-col min-h-[340px] lg:max-h-[calc(100vh-165px)]">
+          <LogicTreeMap
+            domainCode={domainData?.code ?? ''}
+            nodes={domainData?.nodes ?? []}
+            currentNodeId={currentNode?.id ?? ''}
+            activeDetour={activeDetour}
+            completedNodeIds={completedNodeIds}
+            triggeredDetours={triggeredDetours}
+            tutorMode={tutorMode}
+            character={character}
+            lastPoints={lastPoints}
+            onSelectNode={(nodeId) => {
+              setCurrentNodeId(nodeId);
+              setActiveDetour(null);
+              appendLog('JUMP', `Moved HEAD to node ${nodeId}`, 'amber');
+            }}
+            onSelectDetour={(nodeId, detour) => {
+              setCurrentNodeId(nodeId);
+              setActiveDetour(detour);
+              appendLog('DETOUR', `Entered diagnostic detour: ${detour.title}`, 'coral');
+            }}
+          />
+        </aside>
+      </main>
+
+      {/* 4. BOTTOM ACTION DOCK (5 STRATEGY CARDS, KEYS 1-5) */}
+      <footer className="border-t border-cyber-border bg-cyber-panel/95 px-3 py-2.5 sticky bottom-0 z-30">
+        <div className="max-w-[1600px] mx-auto grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <button
+            type="button"
+            onClick={() => handleStrategyAction('SPLIT')}
+            className={`px-3 py-2 rounded-lg border text-left transition flex items-center gap-2 ${
+              activeStrategy === 'SPLIT'
+                ? 'bg-cyber-cyan/20 border-cyber-cyan shadow-cyanGlow'
+                : 'bg-[#090d16] border-cyber-border hover:border-cyber-cyan/60'
+            }`}
+          >
+            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-cyan">
+              1
+            </span>
+            <Layers className="w-4 h-4 text-cyber-cyan shrink-0 hidden sm:block" />
+            <div className="min-w-0">
+              <div className="pixel-header text-[9px] text-cyber-cyan truncate">SPLIT</div>
+              <div className="text-[10px] font-math text-cyber-muted truncate">Place Value / Frame</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStrategyAction('MAKE_10')}
+            className={`px-3 py-2 rounded-lg border text-left transition flex items-center gap-2 ${
+              activeStrategy === 'MAKE_10'
+                ? 'bg-cyber-amber/20 border-cyber-amber shadow-amberGlow'
+                : 'bg-[#090d16] border-cyber-border hover:border-cyber-amber/60'
+            }`}
+          >
+            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-amber">
+              2
+            </span>
+            <Sparkles className="w-4 h-4 text-cyber-amber shrink-0 hidden sm:block" />
+            <div className="min-w-0">
+              <div className="pixel-header text-[9px] text-cyber-amber truncate">MAKE 10</div>
+              <div className="text-[10px] font-math text-cyber-muted truncate">Shift / Benchmark</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStrategyAction('FRIENDLY_CHUNKS')}
+            className={`px-3 py-2 rounded-lg border text-left transition flex items-center gap-2 ${
+              activeStrategy === 'FRIENDLY_CHUNKS'
+                ? 'bg-cyber-cyan/20 border-cyber-cyan shadow-cyanGlow'
+                : 'bg-[#090d16] border-cyber-border hover:border-cyber-cyan/60'
+            }`}
+          >
+            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-cyan">
+              3
+            </span>
+            <Grid className="w-4 h-4 text-cyber-cyan shrink-0 hidden sm:block" />
+            <div className="min-w-0">
+              <div className="pixel-header text-[9px] text-cyber-cyan truncate">CHUNKS</div>
+              <div className="text-[10px] font-math text-cyber-muted truncate">2s, 5s, 10s Parts</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStrategyAction('VISUAL_MODEL')}
+            className="px-3 py-2 rounded-lg border bg-[#090d16] border-cyber-border hover:border-cyber-amber/60 text-left transition flex items-center gap-2"
+          >
+            <span className="px-1.5 py-0.5 rounded bg-cyber-panelAlt border border-cyber-border font-math text-xs font-bold text-cyber-amber">
+              4
+            </span>
+            <Eye className="w-4 h-4 text-cyber-amber shrink-0 hidden sm:block" />
+            <div className="min-w-0">
+              <div className="pixel-header text-[9px] text-cyber-amber truncate">VISUAL</div>
+              <div className="text-[10px] font-math text-cyber-muted truncate">Toggle Model</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStrategyAction('LOCK_IN')}
+            className="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg border border-cyber-cyan bg-cyber-cyan/20 hover:bg-cyber-cyan/30 shadow-cyanGlow text-left transition flex items-center gap-2"
+          >
+            <span className="px-1.5 py-0.5 rounded bg-cyber-cyan text-[#090d16] font-math text-xs font-bold">
+              5
+            </span>
+            <CheckCircle2 className="w-4 h-4 text-cyber-cyan shrink-0" />
+            <div className="min-w-0">
+              <div className="pixel-header text-[9px] text-cyber-cyan truncate">LOCK IN</div>
+              <div className="text-[10px] font-math text-cyber-text/80 truncate">Submit Answer</div>
+            </div>
+          </button>
+        </div>
+      </footer>
+
+      {/* Modals */}
+      <TutorReportModal
+        isOpen={reportOpen}
+        onClose={() => setReportOpen(false)}
+        entries={misconceptions}
+        onClear={() => setMisconceptions([])}
+        onJumpToMisconception={(entry) => {
+          setGrade(entry.grade);
+          const g = getGradeCurriculum(entry.grade);
+          const dom = g.domains.find((d) => d.code === entry.domainId || d.id === entry.domainId) ?? g.domains[0];
+          if (dom) {
+            setDomainId(dom.id);
+            setCurrentNodeId(entry.nodeId);
+            setActiveDetour(null);
+            appendLog('TUTOR JUMP', `Jumped to ${entry.nodeTitle}`, 'amber');
+          }
+        }}
+      />
+
+      <LeaderboardModal
+        isOpen={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        bestScore={bestScore}
+        entries={leaderboard}
+      />
+    </div>
+  );
+}
+
+export default App;
