@@ -497,10 +497,27 @@ export function App() {
               type="button"
               onClick={() => {
                 setMode('LOGIC_TREE');
+                setStageView('LESSON');
                 setRushActive(false);
               }}
               className={`px-2.5 py-1 rounded-md text-xs font-math font-bold flex items-center gap-1 transition ${
-                mode === 'LOGIC_TREE'
+                mode === 'LOGIC_TREE' && stageView === 'LESSON'
+                  ? 'bg-cyber-amber text-[#090d16] shadow-amberGlow'
+                  : 'text-cyber-muted hover:text-white'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              LESSON
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('LOGIC_TREE');
+                setStageView('PRACTICE');
+                setRushActive(false);
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-math font-bold flex items-center gap-1 transition ${
+                mode === 'LOGIC_TREE' && stageView === 'PRACTICE'
                   ? 'bg-cyber-cyan text-[#090d16]'
                   : 'text-cyber-muted hover:text-white'
               }`}
