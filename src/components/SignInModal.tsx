@@ -181,7 +181,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Maya Chen"
+                placeholder="e.g., Yusuf Osuntuyi"
                 maxLength={28}
                 className="w-full rounded-lg border border-cyber-border bg-[#090d16] px-3 py-2 text-sm font-math text-white focus:border-cyber-cyan outline-none"
               />
