@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Sparkles, Plus, UserCheck, LogIn, Heart } from 'lucide-react';
+import { X, Save, Sparkles, Plus, UserCheck, LogIn, Heart, Trash2, Settings } from 'lucide-react';
 import {
   DynamicAvatarConfig,
   PRESET_HOBBIES,
@@ -16,21 +16,25 @@ import {
 interface StudentProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
+  accounts: StudentAccount[];
   activeStudent: StudentAccount | null;
   guestName: string;
   guestProfile: StudentProfile;
   onSaveProfile: (name: string, profile: StudentProfile) => void;
   onOpenSignIn: () => void;
+  onRemoveAccount: (studentId: string) => void;
 }
 
 export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
   isOpen,
   onClose,
+  accounts,
   activeStudent,
   guestName,
   guestProfile,
   onSaveProfile,
   onOpenSignIn,
+  onRemoveAccount,
 }) => {
   const initialName = activeStudent?.name ?? guestName;
   const initialProfile = activeStudent?.profile ?? guestProfile;
@@ -41,6 +45,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
   const [hobbies, setHobbies] = useState<string[]>(initialProfile.hobbies);
   const [customHobby, setCustomHobby] = useState('');
   const [avatar, setAvatar] = useState<DynamicAvatarConfig>(initialProfile.avatar);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -320,6 +325,74 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
             <Save className="w-4 h-4" />
             Save Student Profile
           </button>
+
+          {/* Device Account Settings: Remove Saved Accounts */}
+          {accounts.length > 0 && (
+            <div className="pt-3 border-t border-cyber-border space-y-2">
+              <div className="text-xs font-math font-bold text-cyber-coral uppercase flex items-center gap-1.5">
+                <Settings className="w-3.5 h-3.5" />
+                Account & Device Settings ({accounts.length} saved)
+              </div>
+              <p className="text-[11px] font-math text-cyber-muted">
+                Remove any student account and its local progress from this device.
+              </p>
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                {accounts.map((acc) => {
+                  const isCurrent = acc.id === activeStudent?.id;
+                  const isConfirming = confirmRemoveId === acc.id;
+                  return (
+                    <div
+                      key={acc.id}
+                      className="p-2 rounded-xl border border-cyber-border bg-[#090d16] flex items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <PixelAvatar avatar={acc.profile.avatar} size={24} />
+                        <div className="min-w-0">
+                          <div className="text-xs font-math font-bold text-white truncate">
+                            {acc.name} {isCurrent ? '(You)' : ''}
+                          </div>
+                          <div className="text-[10px] font-math text-cyber-muted truncate">
+                            {acc.email}
+                          </div>
+                        </div>
+                      </div>
+                      {isConfirming ? (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onRemoveAccount(acc.id);
+                              setConfirmRemoveId(null);
+                              if (isCurrent) onClose();
+                            }}
+                            className="px-2 py-1 rounded bg-cyber-coral text-[#090d16] text-[10px] font-math font-bold"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveId(null)}
+                            className="px-2 py-1 rounded border border-cyber-border text-cyber-muted text-[10px] font-math"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveId(acc.id)}
+                          className="px-2.5 py-1 rounded-lg border border-cyber-coral/50 text-cyber-coral text-[11px] font-math font-bold hover:bg-cyber-coral/15 flex items-center gap-1 shrink-0"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </form>
       </div>
     </div>

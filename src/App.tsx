@@ -640,6 +640,16 @@ export function App() {
     }
   }, [domainData]);
 
+  const handleRemoveAccount = useCallback(
+    (studentId: string) => {
+      setAccounts((prev) => prev.filter((a) => a.id !== studentId));
+      if (studentId === activeStudentId) {
+        handleSignOut();
+      }
+    },
+    [activeStudentId, handleSignOut]
+  );
+
   const handleSaveProfile = useCallback(
     (newName: string, newProfile: StudentProfile) => {
       setPlayerName(newName);
@@ -1639,16 +1649,19 @@ export function App() {
         onSignIn={handleSignIn}
         onSwitchAccount={handleSwitchAccount}
         onSignOut={handleSignOut}
+        onRemoveAccount={handleRemoveAccount}
       />
 
       <StudentProfileModal
         isOpen={profileOpen}
         onClose={() => setProfileOpen(false)}
+        accounts={accounts}
         activeStudent={activeStudent}
         guestName={playerName}
         guestProfile={guestProfile}
         onSaveProfile={handleSaveProfile}
         onOpenSignIn={() => setSignInOpen(true)}
+        onRemoveAccount={handleRemoveAccount}
       />
 
       <ProgressTrackerModal

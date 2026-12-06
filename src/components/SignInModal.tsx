@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Trash2,
 } from 'lucide-react';
 import { AuthProvider, StudentAccount, validateSimplePassword } from '../data/studentStore';
 import { PixelAvatar } from './PixelAvatar';
@@ -27,6 +28,7 @@ interface SignInModalProps {
   }) => { ok: boolean; error?: string };
   onSwitchAccount: (studentId: string) => void;
   onSignOut: () => void;
+  onRemoveAccount: (studentId: string) => void;
 }
 
 export const SignInModal: React.FC<SignInModalProps> = ({
@@ -37,12 +39,14 @@ export const SignInModal: React.FC<SignInModalProps> = ({
   onSignIn,
   onSwitchAccount,
   onSignOut,
+  onRemoveAccount,
 }) => {
   const [mode, setMode] = useState<'create' | 'signin'>('create');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -290,21 +294,24 @@ export const SignInModal: React.FC<SignInModalProps> = ({
               <div className="space-y-1.5 max-h-36 overflow-y-auto">
                 {accounts.map((acc) => {
                   const isCurrent = acc.id === activeStudent?.id;
+                  const isConfirming = confirmRemoveId === acc.id;
                   return (
-                    <button
+                    <div
                       key={acc.id}
-                      type="button"
-                      onClick={() => {
-                        onSwitchAccount(acc.id);
-                        onClose();
-                      }}
-                      className={`w-full p-2 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
+                      className={`w-full p-2 rounded-xl border flex items-center justify-between gap-2 transition ${
                         isCurrent
                           ? 'border-cyber-cyan bg-cyber-cyan/10'
-                          : 'border-cyber-border bg-[#090d16] hover:border-cyber-amber/60'
+                          : 'border-cyber-border bg-[#090d16]'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSwitchAccount(acc.id);
+                          onClose();
+                        }}
+                        className="flex-1 flex items-center gap-2 min-w-0 text-left hover:opacity-90"
+                      >
                         <PixelAvatar avatar={acc.profile.avatar} size={28} />
                         <div className="min-w-0">
                           <div className="text-xs font-math font-bold text-white truncate">
@@ -314,11 +321,42 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                             {acc.email} · {acc.progress.completedNodeIds.length} lessons
                           </div>
                         </div>
+                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSwitchAccount(acc.id);
+                            onClose();
+                          }}
+                          className="text-[10px] font-math font-bold px-2 py-0.5 rounded bg-cyber-panelAlt text-cyber-cyan"
+                        >
+                          {isCurrent ? 'ACTIVE' : 'SWITCH'}
+                        </button>
+                        {isConfirming ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onRemoveAccount(acc.id);
+                              setConfirmRemoveId(null);
+                            }}
+                            className="text-[10px] font-math font-bold px-2 py-0.5 rounded bg-cyber-coral text-[#090d16]"
+                          >
+                            Confirm?
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveId(acc.id)}
+                            title={`Remove ${acc.name} from this device`}
+                            aria-label={`Remove ${acc.name} from this device`}
+                            className="p-1 rounded text-cyber-muted hover:text-cyber-coral hover:bg-cyber-coral/10"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <span className="text-[10px] font-math font-bold px-2 py-0.5 rounded bg-cyber-panelAlt text-cyber-cyan shrink-0">
-                        {isCurrent ? 'ACTIVE' : 'SWITCH'}
-                      </span>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
