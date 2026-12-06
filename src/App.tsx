@@ -576,12 +576,12 @@ export function App() {
   }, []);
 
   const handleSignIn = useCallback(
-    (params: { name: string; email: string; provider: AuthProvider; passcode?: string }) => {
+    (params: { name: string; email: string; provider: AuthProvider; password?: string }) => {
       const normalizedEmail = params.email.trim().toLowerCase();
       const existing = accounts.find((a) => a.email === normalizedEmail);
       if (existing) {
-        if (existing.passcode && params.passcode !== existing.passcode) {
-          return { ok: false, error: 'Incorrect PIN for this student account.' };
+        if (params.provider === 'email' && existing.password && params.password !== existing.password) {
+          return { ok: false, error: 'Incorrect password for this student account.' };
         }
         setActiveStudentId(existing.id);
         applyStudentState(existing);
@@ -592,7 +592,7 @@ export function App() {
         name: params.name,
         email: normalizedEmail,
         provider: params.provider,
-        passcode: params.passcode,
+        password: params.password,
         initialAvatarBase: character,
         initialProgress: {
           completedNodeIds: [],

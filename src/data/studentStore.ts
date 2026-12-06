@@ -43,6 +43,7 @@ export interface StudentAccount {
   name: string;
   email: string;
   provider: AuthProvider;
+  password?: string;
   passcode?: string;
   createdAt: string;
   lastActiveAt: string;
@@ -131,10 +132,23 @@ export function saveActiveStudentId(id: string | null): void {
   }
 }
 
+export function validateSimplePassword(password: string): { valid: boolean; message?: string } {
+  if (password.length < 6) {
+    return { valid: false, message: 'Password must be at least 6 characters.' };
+  }
+  const hasLetter = /[A-Za-z]/.test(password);
+  const hasNumber = /\d/.test(password);
+  if (!hasLetter || !hasNumber) {
+    return { valid: false, message: 'Password must include a mix of letters and numbers.' };
+  }
+  return { valid: true };
+}
+
 export function createStudentAccount(params: {
   name: string;
   email: string;
   provider: AuthProvider;
+  password?: string;
   passcode?: string;
   initialProgress?: Partial<StudentProgress>;
   initialAvatarBase?: AvatarBase;
@@ -146,6 +160,7 @@ export function createStudentAccount(params: {
     name: params.name.trim(),
     email: params.email.trim().toLowerCase(),
     provider: params.provider,
+    password: params.password || undefined,
     passcode: params.passcode?.trim() || undefined,
     createdAt: now,
     lastActiveAt: now,
