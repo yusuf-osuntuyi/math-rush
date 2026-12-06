@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   X,
   Mail,
@@ -11,25 +11,33 @@ import {
   Eye,
   EyeOff,
   Lock,
-  ExternalLink,
 } from 'lucide-react';
 import { AuthProvider, StudentAccount, validateSimplePassword } from '../data/studentStore';
 import { PixelAvatar } from './PixelAvatar';
 
-interface GoogleTokenClient {
-  requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
+interface GoogleCredentialResponse {
+  credential?: string;
 }
 
 declare global {
   interface Window {
     google?: {
       accounts?: {
-        oauth2?: {
-          initTokenClient: (config: {
+        id?: {
+          initialize: (config: {
             client_id: string;
-            scope: string;
-            callback: (response: { access_token?: string; error?: string }) => void;
-          }) => GoogleTokenClient;
+            callback: (response: GoogleCredentialResponse) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: {
+              theme?: 'outline' | 'filled_blue' | 'filled_black';
+              size?: 'large' | 'medium' | 'small';
+              text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+              shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+              width?: number;
+            }
+          ) => void;
         };
       };
     };
@@ -37,29 +45,8 @@ declare global {
 }
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
-
-function loadGoogleGsiScript(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (window.google?.accounts?.oauth2) {
-      resolve();
-      return;
-    }
-    const existing = document.getElementById('google-gsi-client');
-    if (existing) {
-      existing.addEventListener('load', () => resolve());
-      existing.addEventListener('error', () => reject(new Error('Failed to load Google Sign-In script.')));
-      return;
-    }
-    const script = document.createElement('script');
-    script.id = 'google-gsi-client';
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Failed to load Google Sign-In script.'));
-    document.head.appendChild(script);
-  });
-}
+const HAS_REAL_GOOGLE_CLIENT_ID =
+  Boolean(GOOGLE_CLIENT_ID) && !String(GOOGLE_CLIENT_ID).startsWith('your-google-client-id');
 
 interface SignInModalProps {
   isOpen: boolean;
@@ -92,96 +79,103 @@ export const SignInModal: React.FC<SignInModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [showLocalGoogleFallback, setShowLocalGoogleFallback] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const googleButtonRef = useRef<HTMLDivElement | null>(null);
+
+  const handleCredentialResponse = useCallback(
+    async (response: GoogleCredentialResponse) => {
+      if (!response.credential) {
+        setError('Google Sign-In did not return a valid credential.');
+        return;
+      }
+      setError(null);
+      setGoogleLoading(true);
+      try {
+        const res = await fetch('/api/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ credential: response.credential }),
+        });
+
+        const data = (await res.json().catch(() => ({}))) as {
+          user?: { email: string; name: string; avatar?: string | null };
+          error?: string;
+        };
+
+        if (!res.ok || !data.user?.email) {
+          setError(data.error || 'Google token verification failed. Please try again.');
+          setGoogleLoading(false);
+          return;
+        }
+
+        const result = onSignIn({
+          name: data.user.name || data.user.email.split('@')[0],
+          email: data.user.email,
+          provider: 'google',
+        });
+
+        setGoogleLoading(false);
+        if (!result.ok) {
+          setError(result.error ?? 'Unable to complete Google sign-in.');
+          return;
+        }
+        onClose();
+      } catch {
+        setGoogleLoading(false);
+        setError('Network error while verifying Google sign-in with the auth server.');
+      }
+    },
+    [onSignIn, onClose]
+  );
+
+  useEffect(() => {
+    if (!isOpen || tab !== 'google' || !HAS_REAL_GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_ID) {
+      return;
+    }
+
+    let cancelled = false;
+    let attempts = 0;
+
+    const tryRenderGoogleButton = () => {
+      if (cancelled) return;
+      const gsi = window.google?.accounts?.id;
+      const container = googleButtonRef.current;
+      if (gsi && container) {
+        container.innerHTML = '';
+        gsi.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: handleCredentialResponse,
+        });
+        gsi.renderButton(container, {
+          theme: 'filled_blue',
+          size: 'large',
+          text: 'signin_with',
+          shape: 'rectangular',
+          width: 340,
+        });
+        return;
+      }
+      if (attempts < 25) {
+        attempts += 1;
+        setTimeout(tryRenderGoogleButton, 200);
+      } else {
+        setError('Unable to load Google Identity Services script.');
+      }
+    };
+
+    tryRenderGoogleButton();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, tab, handleCredentialResponse]);
 
   if (!isOpen) return null;
 
   const passwordCheck = validateSimplePassword(password);
   const hasMinLen = password.length >= 6;
   const hasLetterAndNumber = /[A-Za-z]/.test(password) && /\d/.test(password);
-
-  const handleGoogleOAuth = async () => {
-    setError(null);
-    if (!GOOGLE_CLIENT_ID) {
-      setShowLocalGoogleFallback(true);
-      return;
-    }
-    try {
-      setGoogleLoading(true);
-      await loadGoogleGsiScript();
-      const oauth2 = window.google?.accounts?.oauth2;
-      if (!oauth2) {
-        throw new Error('Google Sign-In failed to initialize.');
-      }
-      const client = oauth2.initTokenClient({
-        client_id: GOOGLE_CLIENT_ID,
-        scope: 'openid email profile',
-        callback: async (tokenResponse) => {
-          if (tokenResponse.error || !tokenResponse.access_token) {
-            setGoogleLoading(false);
-            setError('Google Sign-In was cancelled or failed.');
-            return;
-          }
-          try {
-            const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-              headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
-            });
-            const info = (await res.json()) as { email?: string; name?: string };
-            if (!info.email) {
-              throw new Error('Could not read Google email.');
-            }
-            const result = onSignIn({
-              name: info.name || info.email.split('@')[0],
-              email: info.email,
-              provider: 'google',
-            });
-            setGoogleLoading(false);
-            if (!result.ok) {
-              setError(result.error ?? 'Google Sign-In failed.');
-              return;
-            }
-            onClose();
-          } catch {
-            setGoogleLoading(false);
-            setError('Could not retrieve your Google profile.');
-          }
-        },
-      });
-      client.requestAccessToken({ prompt: 'select_account' });
-    } catch (err) {
-      setGoogleLoading(false);
-      setError(err instanceof Error ? err.message : 'Unable to open Google Sign-In screen.');
-    }
-  };
-
-  const handleLocalGoogleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const trimmedEmail = email.trim().toLowerCase();
-    const trimmedName = name.trim();
-    if (!trimmedEmail || !trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
-      setError('Please enter a valid Google email address.');
-      return;
-    }
-    const existing = accounts.find((a) => a.email === trimmedEmail);
-    if (!existing && !trimmedName) {
-      setError('Please enter your student name.');
-      return;
-    }
-    const result = onSignIn({
-      name: trimmedName || existing?.name || trimmedEmail.split('@')[0],
-      email: trimmedEmail,
-      provider: 'google',
-    });
-    if (!result.ok) {
-      setError(result.error ?? 'Unable to sign in.');
-      return;
-    }
-    setName('');
-    setEmail('');
-    onClose();
-  };
 
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -311,54 +305,31 @@ export const SignInModal: React.FC<SignInModalProps> = ({
             </button>
           </div>
 
-          {/* GOOGLE ACCOUNT TAB */}
+          {/* GOOGLE ACCOUNT TAB (GIS Standard Button + Backend JWT Verification) */}
           {tab === 'google' && (
             <div className="space-y-3">
-              <button
-                type="button"
-                disabled={googleLoading}
-                onClick={handleGoogleOAuth}
-                className="w-full py-3 rounded-xl bg-white text-[#090d16] hover:bg-slate-100 font-math font-bold text-sm flex items-center justify-center gap-2.5 shadow transition disabled:opacity-60"
-              >
-                <span className="w-5 h-5 rounded-full bg-[#4285F4] text-white text-xs font-bold flex items-center justify-center">
-                  G
-                </span>
-                {googleLoading ? 'Opening Google Sign-In...' : 'Sign in with Google'}
-                <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-              </button>
-
-              {showLocalGoogleFallback && !GOOGLE_CLIENT_ID && (
-                <form
-                  onSubmit={handleLocalGoogleSubmit}
-                  className="p-3 rounded-xl border border-cyber-amber/50 bg-cyber-amber/10 space-y-2.5"
-                >
-                  <div className="text-[11px] font-math text-cyber-amber leading-snug">
-                    Google OAuth Client ID (`VITE_GOOGLE_CLIENT_ID`) is not configured in this build yet, so the live `accounts.google.com` popup is disabled. You can still sign in locally with your Google email below:
+              {HAS_REAL_GOOGLE_CLIENT_ID ? (
+                <div className="flex flex-col items-center gap-2 py-2">
+                  <div ref={googleButtonRef} className="min-h-[44px] flex items-center justify-center" />
+                  {googleLoading && (
+                    <div className="text-xs font-math text-cyber-cyan">
+                      Verifying Google Sign-In token...
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl border border-cyber-amber/50 bg-cyber-amber/10 space-y-2 text-xs font-math">
+                  <div className="font-bold text-cyber-amber">
+                    Google Identity Services Ready
                   </div>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="student@gmail.com"
-                    className="w-full rounded-lg border border-cyber-border bg-[#090d16] px-3 py-1.5 text-xs font-math text-white focus:border-cyber-cyan outline-none"
-                    required
-                  />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Yusuf Osuntuyi"
-                    maxLength={28}
-                    className="w-full rounded-lg border border-cyber-border bg-[#090d16] px-3 py-1.5 text-xs font-math text-white focus:border-cyber-cyan outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full py-2 rounded-lg bg-cyber-amber text-[#090d16] font-math font-bold text-xs flex items-center justify-center gap-1.5"
-                  >
-                    <LogIn className="w-3.5 h-3.5" />
-                    Continue with Local Google Profile
-                  </button>
-                </form>
+                  <p className="text-[11px] text-cyber-text/90 leading-relaxed">
+                    Add your Google OAuth 2.0 Web Client ID to <code className="text-cyber-cyan">.env</code> as{' '}
+                    <code className="text-cyber-cyan">VITE_GOOGLE_CLIENT_ID</code> and{' '}
+                    <code className="text-cyber-cyan">GOOGLE_CLIENT_ID</code> (see{' '}
+                    <code className="text-cyber-cyan">.env.example</code>) to render the official{' '}
+                    <strong>Sign in with Google</strong> button.
+                  </p>
+                </div>
               )}
 
               {error && (
