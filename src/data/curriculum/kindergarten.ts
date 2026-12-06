@@ -47,7 +47,129 @@ function makeCountOnDetour(standardCode: string): DetourNode {
   };
 }
 
+const teenPlaceValueDetour: DetourNode = {
+  id: 'k-nbt-detour-teen',
+  misconceptionId: 'teen-place-value-confusion',
+  title: 'Detour: Why 13 is 10 + 3 (Not 1 + 3)',
+  misconceptionLabel: 'Treated the tens digit 1 as 1 one instead of 10 ones',
+  description: 'See the full 10-bundle inside every teen number 11–19.',
+  standardCode: 'K.NBT.1',
+  generateProblem: () => {
+    const ones = randInt(1, 5);
+    return {
+      id: uid('prob'),
+      standardCode: 'K.NBT.1',
+      prompt: `In ${10 + ones}, the "1" stands for 10 ones! What number is 10 + ${ones}?`,
+      expression: `10 + ${ones} = ?`,
+      answer: String(10 + ones),
+      choices: buildNumericChoices(10 + ones, [1 + ones, ones, 20 + ones], 1),
+      inputMode: 'choice',
+      visualModel: 'base-10',
+      alternateVisuals: ['base-10'],
+      visualData: { tens: 1, ones },
+      nextStepPrompt: 'Count the 10-rod as 10, then count the ones.',
+      hint: `10 + ${ones} = ${10 + ones}, NOT ${1 + ones}!`,
+      strategies: {
+        SPLIT: { label: '10-Rod = 10', explanation: '1 rod = 10 ones.', transformedExpression: `10 + ${ones}` },
+        MAKE_10: { label: 'Ten Frame', explanation: 'Full 10 + extra.', transformedExpression: `${10 + ones}` },
+        FRIENDLY_CHUNKS: { label: 'Teen Structure', explanation: '10 + ' + ones, transformedExpression: `${10 + ones}` },
+      },
+    };
+  },
+};
+
+const subtractDirectionDetour: DetourNode = {
+  id: 'k-oa-detour-sub',
+  misconceptionId: 'added-instead-of-subtracted',
+  title: 'Detour: Minus Means Take Away',
+  misconceptionLabel: 'Added instead of subtracting',
+  description: 'Notice the minus (-) sign makes the amount smaller, not bigger.',
+  standardCode: 'K.OA.1',
+  generateProblem: () => {
+    const take = randInt(1, 3);
+    return {
+      id: uid('prob'),
+      standardCode: 'K.OA.1',
+      prompt: `Minus (-) means take away! Start with 5 and hop BACK ${take}.`,
+      expression: `5 - ${take} = ?`,
+      answer: String(5 - take),
+      choices: buildNumericChoices(5 - take, [5 + take, 5, take], 1),
+      inputMode: 'choice',
+      visualModel: 'number-line',
+      alternateVisuals: ['number-line'],
+      visualData: { min: 0, max: 6, start: 5, jumps: Array(take).fill(-1) },
+      nextStepPrompt: 'Jump LEFT (smaller) on the number line.',
+      hint: `5 - ${take} must be smaller than 5: it is ${5 - take}.`,
+      strategies: {
+        SPLIT: { label: 'Part Left', explanation: '5 split into two parts.', transformedExpression: `5 - ${take}` },
+        MAKE_10: { label: 'Smaller Check', explanation: 'Answer < 5.', transformedExpression: `${5 - take} < 5` },
+        FRIENDLY_CHUNKS: { label: 'Hop Left', explanation: `Count back ${take}.`, transformedExpression: `${5 - take}` },
+      },
+    };
+  },
+};
+
+const shapeAttributesDetour: DetourNode = {
+  id: 'k-g-detour-sides',
+  misconceptionId: 'shape-side-count-error',
+  title: 'Detour: Count Straight Sides & Corners',
+  misconceptionLabel: 'Confused shape names or counted corners/sides inaccurately',
+  description: 'Match each 2D flat shape to its exact number of straight sides and corners.',
+  standardCode: 'K.G.4',
+  generateProblem: () => ({
+    id: uid('prob'),
+    standardCode: 'K.G.4',
+    prompt: 'A shape has 3 straight sides and 3 corners. What shape is it?',
+    expression: '3 sides + 3 corners = ?',
+    answer: 'Triangle',
+    choices: ['Triangle', 'Square', 'Circle', 'Hexagon'],
+    inputMode: 'choice',
+    visualModel: 'shape-composer',
+    alternateVisuals: ['shape-composer'],
+    visualData: { subtype: 'shapes', shapeNames: ['Triangle'] },
+    nextStepPrompt: 'Tri = 3! Count the 3 sides on the triangle.',
+    hint: 'A Triangle always has 3 sides and 3 corners.',
+    strategies: {
+      SPLIT: { label: 'Count Sides', explanation: '1, 2, 3 straight sides.', transformedExpression: 'Triangle' },
+      MAKE_10: { label: 'Corner Check', explanation: '3 vertices/corners.', transformedExpression: 'Triangle' },
+      FRIENDLY_CHUNKS: { label: 'Tri = 3', explanation: 'Triangle = 3 sides.', transformedExpression: 'Triangle' },
+    },
+  }),
+};
+
 const kCcNodes: CurriculumNode[] = [
+  {
+    id: 'k-cc-0',
+    title: 'Zero & Counting 0–5',
+    shortLabel: 'Zero & 0–5',
+    standardCode: 'K.CC.3',
+    description: 'Understand 0 as a count of no objects, and match sets of 0–5 objects to written numerals.',
+    tutorTip: 'Show an empty ten-frame so students connect "no dots" directly to the numeral 0.',
+    generateProblem: () => {
+      const n = pickRandom([0, 0, 1, 2, 3]);
+      return {
+        id: uid('prob'),
+        standardCode: 'K.CC.3',
+        prompt: n === 0 ? 'There are NO glowing dots in the ten-frame. Which number shows NO objects?' : `How many glowing dots are in the ten-frame?`,
+        expression: 'Count = ?',
+        answer: String(n),
+        choices: ['0', '1', '2', '3'],
+        inputMode: 'choice',
+        visualModel: 'ten-frame',
+        alternateVisuals: ['ten-frame'],
+        visualData: { a: n, b: 0, target: 10 },
+        nextStepPrompt: n === 0 ? 'Zero means none / empty!' : `Count the ${n} glowing dot(s).`,
+        hint: n === 0 ? '0 represents a count of no objects.' : `There are ${n} dots.`,
+        strategies: {
+          SPLIT: { label: 'Dot Check', explanation: n === 0 ? '0 dots lit.' : `${n} dots lit.`, transformedExpression: String(n) },
+          MAKE_10: { label: 'Empty Frame', explanation: `${10 - n} empty boxes.`, transformedExpression: String(n) },
+          FRIENDLY_CHUNKS: { label: 'Numeral Match', explanation: String(n), transformedExpression: String(n) },
+        },
+        diagnoseMisconception: () => 'counted-empty-spaces',
+      };
+    },
+    detours: [makeCountOnDetour('K.CC.3')],
+  },
   {
     id: 'k-cc-1',
     title: 'Subitize 1–5 on Ten-Frame',
@@ -147,21 +269,9 @@ const kCcNodes: CurriculumNode[] = [
         nextStepPrompt: 'Start with 5 on top, then add the bottom row.',
         hint: `5 on top + ${extra} on the bottom = ${n}.`,
         strategies: {
-          SPLIT: {
-            label: 'Top + Bottom',
-            explanation: 'Split the ten-frame into top row (5) and bottom row.',
-            transformedExpression: `5 + ${extra}`,
-          },
-          MAKE_10: {
-            label: 'Missing to 10',
-            explanation: `${10 - n} empty spaces left to make 10.`,
-            transformedExpression: `10 - ${10 - n} = ${n}`,
-          },
-          FRIENDLY_CHUNKS: {
-            label: '5-Anchor',
-            explanation: `Say "5..." then count ${extra} more.`,
-            transformedExpression: `5 + ${extra} = ${n}`,
-          },
+          SPLIT: { label: 'Top + Bottom', explanation: 'Split the ten-frame into top row (5) and bottom row.', transformedExpression: `5 + ${extra}` },
+          MAKE_10: { label: 'Missing to 10', explanation: `${10 - n} empty spaces left to make 10.`, transformedExpression: `10 - ${10 - n} = ${n}` },
+          FRIENDLY_CHUNKS: { label: '5-Anchor', explanation: `Say "5..." then count ${extra} more.`, transformedExpression: `5 + ${extra} = ${n}` },
         },
         diagnoseMisconception: () => 'counted-bottom-only',
       };
@@ -200,6 +310,73 @@ const kCcNodes: CurriculumNode[] = [
     ],
   },
   {
+    id: 'k-cc-3b',
+    title: 'Cardinality & "One Larger" (+1)',
+    shortLabel: 'One Larger',
+    standardCode: 'K.CC.4b / K.CC.4c',
+    description: 'Understand that the last number said tells how many, and each successive number name is 1 larger.',
+    tutorTip: 'Ask: "If we add just 1 more dot, what is the very next number?"',
+    generateProblem: () => {
+      const n = randInt(3, 9);
+      const ans = n + 1;
+      return {
+        id: uid('prob'),
+        standardCode: 'K.CC.4c',
+        prompt: `You counted ${n} dots. If 1 MORE dot appears, how many dots will there be?`,
+        expression: `${n} and 1 more = ?`,
+        answer: String(ans),
+        choices: buildNumericChoices(ans, [n, n - 1, ans + 1], 1),
+        inputMode: 'choice',
+        visualModel: 'ten-frame',
+        alternateVisuals: ['ten-frame', 'number-line'],
+        visualData: { a: n, b: 1, target: 10 },
+        nextStepPrompt: `Each next number name is 1 larger than ${n}.`,
+        hint: `1 larger than ${n} is ${ans}.`,
+        strategies: {
+          SPLIT: { label: 'Keep Group', explanation: `${n} dots + 1 new dot.`, transformedExpression: `${n} + 1` },
+          MAKE_10: { label: 'Next Number', explanation: `Count 1 step after ${n}.`, transformedExpression: String(ans) },
+          FRIENDLY_CHUNKS: { label: '+1 Hop', explanation: `${n} → ${ans}`, transformedExpression: String(ans) },
+        },
+        diagnoseMisconception: () => 'recount-from-one',
+      };
+    },
+    detours: [makeCountOnDetour('K.CC.4c')],
+  },
+  {
+    id: 'k-cc-3c',
+    title: 'Count 11–20 in Arrays & Lines',
+    shortLabel: 'Count 11–20',
+    standardCode: 'K.CC.5',
+    description: 'Count to answer "how many?" about up to 20 objects arranged in a line or rectangular array.',
+    tutorTip: 'Count a full row first, then count on!',
+    generateProblem: () => {
+      const rows = pickRandom([2, 3]);
+      const cols = pickRandom([5, 6]);
+      const total = rows * cols;
+      return {
+        id: uid('prob'),
+        standardCode: 'K.CC.5',
+        prompt: `Count all the tiles in this ${rows} × ${cols} array! How many tiles in all?`,
+        expression: `${rows} rows of ${cols} = ?`,
+        answer: String(total),
+        choices: buildNumericChoices(total, [rows + cols, total - 1, total + 2], 5),
+        inputMode: 'choice',
+        visualModel: 'array-grid',
+        alternateVisuals: ['array-grid', 'ten-frame'],
+        visualData: { rows, cols },
+        nextStepPrompt: `Count row by row (${cols} in each row).`,
+        hint: `${rows} rows of ${cols} = ${total} tiles.`,
+        strategies: {
+          SPLIT: { label: 'Row by Row', explanation: `Each row has ${cols}.`, transformedExpression: Array(rows).fill(cols).join(' + ') },
+          MAKE_10: { label: '10-Anchor', explanation: cols === 5 ? '2 rows of 5 = 10!' : 'Group near 10.', transformedExpression: String(total) },
+          FRIENDLY_CHUNKS: { label: 'Total Count', explanation: String(total), transformedExpression: String(total) },
+        },
+        diagnoseMisconception: () => 'recount-from-one',
+      };
+    },
+    detours: [makeCountOnDetour('K.CC.5')],
+  },
+  {
     id: 'k-cc-3',
     title: 'Count On Within 20',
     shortLabel: 'Count On ≤20',
@@ -235,10 +412,10 @@ const kCcNodes: CurriculumNode[] = [
   },
   {
     id: 'k-cc-4',
-    title: 'Skip Count by 10s to 100',
+    title: 'Skip Count by 10s & Decades to 100',
     shortLabel: 'Tens to 100',
-    standardCode: 'K.CC.1',
-    description: 'Count to 100 by tens using friendly decade bundles.',
+    standardCode: 'K.CC.1 / K.CC.2',
+    description: 'Count to 100 by tens using friendly decade bundles, and cross decades like 29 → 30.',
     tutorTip: 'Connect 10, 20, 30... to 1 ten, 2 tens, 3 tens.',
     generateProblem: () => {
       const tens = randInt(2, 9);
@@ -300,46 +477,12 @@ const kCcNodes: CurriculumNode[] = [
     ],
   },
   {
-    id: 'k-cc-5',
-    title: 'Count On Anywhere to 100',
-    shortLabel: 'Count to 100',
-    standardCode: 'K.CC.2',
-    description: 'Count forward from any number within 100, including crossing a decade.',
-    tutorTip: 'Crossing 29→30 or 49→50 is a key checkpoint!',
-    generateProblem: () => {
-      const decade = randInt(2, 8);
-      const start = decade * 10 + 9; // e.g., 29, 39, 49...
-      const ans = start + 1;
-      return {
-        id: uid('prob'),
-        standardCode: 'K.CC.2',
-        prompt: `What number comes right after ${start} when counting by ones?`,
-        expression: `${start - 1}, ${start}, ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [start + 10, decade * 10, ans + 1], 10),
-        inputMode: 'choice',
-        visualModel: 'number-line',
-        alternateVisuals: ['number-line', 'base-10'],
-        visualData: { min: start - 3, max: start + 4, start, jumps: [1] },
-        nextStepPrompt: `9 ones + 1 more one makes a new ten!`,
-        hint: `After ${decade}9 comes the next ten: ${ans}!`,
-        strategies: {
-          SPLIT: { label: 'Tens + Ones', explanation: `${start} is ${decade} tens and 9 ones.`, transformedExpression: `${decade * 10} + 9 + 1` },
-          MAKE_10: { label: 'Complete the Ten', explanation: '9 + 1 makes 10!', transformedExpression: `${decade * 10} + 10 = ${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Next Decade', explanation: `Jump to ${ans}.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'decade-transition-error',
-      };
-    },
-    detours: [makeCountOnDetour('K.CC.2')],
-  },
-  {
     id: 'k-cc-6',
     title: 'Compare Quantities (>, <, =)',
     shortLabel: 'Compare ≤10',
     standardCode: 'K.CC.6 / K.CC.7',
     description: 'Compare two numbers between 1 and 10 using >, <, or =.',
-    tutorTip: 'Show both numbers on a number line or ten-frame to compare size visually.',
+    tutorTip: 'Show both numbers on a balance scale or ten-frame to compare size visually.',
     generateProblem: () => {
       const a = randInt(2, 9);
       const b = pickRandom([a - 2, a + 2, a].filter((x) => x >= 1 && x <= 10));
@@ -355,7 +498,7 @@ const kCcNodes: CurriculumNode[] = [
         visualModel: 'balance-scale',
         alternateVisuals: ['balance-scale', 'number-line'],
         visualData: { comparisonItems: { leftLabel: String(a), leftVal: a, rightLabel: String(b), rightVal: b } },
-        nextStepPrompt: 'Which side has more? The open mouth faces the bigger number.',
+        nextStepPrompt: 'Which side tips down (is heavier/greater)?',
         hint: a === b ? `${a} and ${b} are the exact same amount (=).` : `${Math.max(a, b)} is larger than ${Math.min(a, b)}.`,
         strategies: {
           SPLIT: { label: 'Match 1-to-1', explanation: 'Pair up items from each group.', transformedExpression: `${a} vs ${b}` },
@@ -403,6 +546,39 @@ const kCcNodes: CurriculumNode[] = [
 
 const kOaNodes: CurriculumNode[] = [
   {
+    id: 'k-oa-0',
+    title: 'Model Adding & Taking Away',
+    shortLabel: 'Model + & −',
+    standardCode: 'K.OA.1',
+    description: 'Represent addition as putting together and subtraction as taking apart using objects and drawings.',
+    tutorTip: 'Act out the story with fingers or ten-frame dots before choosing the equation.',
+    generateProblem: () => {
+      const a = randInt(2, 4);
+      const b = randInt(1, 3);
+      return {
+        id: uid('prob'),
+        standardCode: 'K.OA.1',
+        prompt: `You clap ${a} times, then clap ${b} more times. Which equation shows putting them together?`,
+        expression: `${a} claps and ${b} claps → ?`,
+        answer: `${a} + ${b} = ${a + b}`,
+        choices: [`${a} + ${b} = ${a + b}`, `${a + b} - ${b} = ${a}`, `${a} + 1 = ${a + 1}`, `${b} + ${b} = ${b + b}`],
+        inputMode: 'choice',
+        visualModel: 'ten-frame',
+        alternateVisuals: ['ten-frame', 'number-bond'],
+        visualData: { a, b, target: 10 },
+        nextStepPrompt: `Put ${a} and ${b} together using the + sign.`,
+        hint: `${a} + ${b} = ${a + b}.`,
+        strategies: {
+          SPLIT: { label: 'Two Groups', explanation: `${a} cyan + ${b} amber.`, transformedExpression: `${a} + ${b}` },
+          MAKE_10: { label: 'Total Dots', explanation: `${a + b} altogether.`, transformedExpression: `${a} + ${b} = ${a + b}` },
+          FRIENDLY_CHUNKS: { label: 'Join (+)', explanation: 'Putting together uses +.', transformedExpression: `${a} + ${b} = ${a + b}` },
+        },
+        diagnoseMisconception: () => 'added-instead-of-subtracted',
+      };
+    },
+    detours: [subtractDirectionDetour],
+  },
+  {
     id: 'k-oa-1',
     title: 'Fluently Add Within 5',
     shortLabel: 'Add ≤5',
@@ -431,42 +607,10 @@ const kOaNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Fill the 5-Row', explanation: `${5 - ans} spaces left in the top row.`, transformedExpression: `${ans} of 5` },
           FRIENDLY_CHUNKS: { label: 'Count On', explanation: `Start at ${Math.max(a, b)} and add ${Math.min(a, b)}.`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'add-instead-of-combine',
+        diagnoseMisconception: () => 'added-instead-of-subtracted',
       };
     },
-    detours: [
-      {
-        id: 'k-oa-1-detour',
-        misconceptionId: 'add-instead-of-combine',
-        title: 'Detour: Part-Part-Whole Within 5',
-        misconceptionLabel: 'Difficulty combining two small parts',
-        description: 'Use a number bond to join two parts into a whole ≤ 5.',
-        standardCode: 'K.OA.1',
-        generateProblem: () => {
-          const a = randInt(1, 3);
-          const b = randInt(1, 5 - a);
-          return {
-            id: uid('prob'),
-            standardCode: 'K.OA.1',
-            prompt: `Join the parts ${a} and ${b} into the whole.`,
-            expression: `${a} + ${b} = ?`,
-            answer: String(a + b),
-            choices: buildNumericChoices(a + b, [a, b, a + b + 1], 1),
-            inputMode: 'choice',
-            visualModel: 'number-bond',
-            alternateVisuals: ['number-bond', 'ten-frame'],
-            visualData: { whole: a + b, partA: a, partB: b },
-            nextStepPrompt: 'Both parts flow into the top circle.',
-            hint: `${a} + ${b} = ${a + b}.`,
-            strategies: {
-              SPLIT: { label: 'Part + Part', explanation: 'Two parts make one whole.', transformedExpression: `${a} + ${b}` },
-              MAKE_10: { label: '5-Anchor', explanation: 'Stay within 5.', transformedExpression: `${a + b}` },
-              FRIENDLY_CHUNKS: { label: 'Quick Join', explanation: 'Combine directly.', transformedExpression: `${a + b}` },
-            },
-          };
-        },
-      },
-    ],
+    detours: [subtractDirectionDetour],
   },
   {
     id: 'k-oa-2',
@@ -497,51 +641,54 @@ const kOaNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Think Addition', explanation: `What goes with ${take} to make ${total}?`, transformedExpression: `${take} + ? = ${total}` },
           FRIENDLY_CHUNKS: { label: 'Hop Back', explanation: `Jump back ${take} from ${total}.`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: (w) => (Number(w) === total + take ? 'added-instead-of-subtracted' : 'take-away-error'),
+        diagnoseMisconception: () => 'added-instead-of-subtracted',
       };
     },
-    detours: [
-      {
-        id: 'k-oa-2-detour',
-        misconceptionId: 'added-instead-of-subtracted',
-        title: 'Detour: Minus Means Take Away',
-        misconceptionLabel: 'Added instead of subtracting',
-        description: 'Notice the minus (-) sign makes the amount smaller, not bigger.',
-        standardCode: 'K.OA.1',
-        generateProblem: () => {
-          const take = randInt(1, 3);
-          return {
-            id: uid('prob'),
-            standardCode: 'K.OA.1',
-            prompt: `Minus (-) means take away! Start with 5 and hop BACK ${take}.`,
-            expression: `5 - ${take} = ?`,
-            answer: String(5 - take),
-            choices: buildNumericChoices(5 - take, [5 + take, 5, take], 1),
-            inputMode: 'choice',
-            visualModel: 'number-line',
-            alternateVisuals: ['number-line'],
-            visualData: { min: 0, max: 6, start: 5, jumps: Array(take).fill(-1) },
-            nextStepPrompt: 'Jump LEFT (smaller) on the number line.',
-            hint: `5 - ${take} must be smaller than 5: it is ${5 - take}.`,
-            strategies: {
-              SPLIT: { label: 'Part Left', explanation: '5 split into two parts.', transformedExpression: `5 - ${take}` },
-              MAKE_10: { label: 'Smaller Check', explanation: 'Answer < 5.', transformedExpression: `${5 - take} < 5` },
-              FRIENDLY_CHUNKS: { label: 'Hop Left', explanation: `Count back ${take}.`, transformedExpression: `${5 - take}` },
-            },
-          };
+    detours: [subtractDirectionDetour],
+  },
+  {
+    id: 'k-oa-3a',
+    title: 'Decompose ≤5 Multiple Ways',
+    shortLabel: 'Split ≤5',
+    standardCode: 'K.OA.3',
+    description: 'Break numbers ≤5 into pairs in more than one way (e.g., 5 = 2 + 3 and 5 = 4 + 1).',
+    tutorTip: 'Ask: "Can we break 5 a DIFFERENT way than last time?"',
+    generateProblem: () => {
+      const whole = pickRandom([4, 5]);
+      const partA = randInt(1, whole - 1);
+      const partB = whole - partA;
+      return {
+        id: uid('prob'),
+        standardCode: 'K.OA.3',
+        prompt: `Break ${whole} into two parts! One part is ${partA}. What is the other part?`,
+        expression: `${whole} = ${partA} + ?`,
+        answer: String(partB),
+        choices: buildNumericChoices(partB, [whole + partA, partB + 1, Math.max(1, partB - 1)], 1),
+        inputMode: 'choice',
+        visualModel: 'number-bond',
+        alternateVisuals: ['number-bond', 'ten-frame'],
+        visualData: { whole, partA, partB },
+        nextStepPrompt: `Find the partner that makes ${whole} with ${partA}.`,
+        hint: `${partA} + ${partB} = ${whole}.`,
+        strategies: {
+          SPLIT: { label: 'Number Bond', explanation: `${whole} = ${partA} + ${partB}.`, transformedExpression: `${partA} + ${partB}` },
+          MAKE_10: { label: '5-Row', explanation: `Fill up to ${whole}.`, transformedExpression: String(partB) },
+          FRIENDLY_CHUNKS: { label: 'Partner Pair', explanation: String(partB), transformedExpression: String(partB) },
         },
-      },
-    ],
+        diagnoseMisconception: () => 'bond-part-confusion',
+      };
+    },
+    detours: [subtractDirectionDetour],
   },
   {
     id: 'k-oa-3',
-    title: 'Decompose ≤10 Multiple Ways',
+    title: 'Decompose 6–10 into Bond Pairs',
     shortLabel: 'Bond Pairs ≤10',
     standardCode: 'K.OA.3',
-    description: 'Break numbers ≤10 into number-bond pairs in more than one way (e.g., 5 = 2+3 and 5 = 4+1).',
-    tutorTip: 'Ask: "Can we break this same number a different way?"',
+    description: 'Decompose numbers 6 to 10 into pairs in more than one way using ten-frames and number bonds.',
+    tutorTip: 'Use the 5-row anchor to spot pairs inside 6, 7, 8, 9, and 10.',
     generateProblem: () => {
-      const whole = pickRandom([5, 6, 7, 8, 9, 10]);
+      const whole = pickRandom([6, 7, 8, 9, 10]);
       const partA = randInt(1, whole - 1);
       const partB = whole - partA;
       return {
@@ -571,7 +718,7 @@ const kOaNodes: CurriculumNode[] = [
         misconceptionId: 'bond-part-confusion',
         title: 'Detour: Alternate Bond Pairs',
         misconceptionLabel: 'Confused whole with missing part',
-        description: 'See how 5 can be 2 + 3 OR 4 + 1 using the ten-frame.',
+        description: 'See how 6 can be 2 + 4 OR 3 + 3 using the ten-frame.',
         standardCode: 'K.OA.3',
         generateProblem: () => {
           const whole = 6;
@@ -667,46 +814,38 @@ const kOaNodes: CurriculumNode[] = [
   },
   {
     id: 'k-oa-5',
-    title: 'Joining Word Problems ≤10',
-    shortLabel: 'Join ≤10',
+    title: 'Add & Subtract Word Problems ≤10',
+    shortLabel: 'Stories ≤10',
     standardCode: 'K.OA.2',
-    description: 'Solve addition word problems within 10 using visual models.',
-    tutorTip: 'Have the student model both groups in the ten-frame.',
+    description: 'Solve addition and subtraction word problems within 10 using visual models.',
+    tutorTip: 'Ask: "Are we joining more (+) or taking some away (−)?"',
     generateProblem: () => {
-      const a = randInt(3, 6);
-      const b = randInt(2, 10 - a);
-      const ans = a + b;
-      return {
-        id: uid('prob'),
-        standardCode: 'K.OA.2',
-        prompt: `${a} arcade bots are online. ${b} more bots join them. How many bots total?`,
-        expression: `${a} + ${b} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [ans - 1, ans + 1, Math.abs(a - b)], 1),
-        inputMode: 'choice',
-        visualModel: 'ten-frame',
-        alternateVisuals: ['ten-frame', 'number-line'],
-        visualData: { a, b, target: 10 },
-        nextStepPrompt: 'Combine the two groups of bots.',
-        hint: `Start at ${a} and count on ${b}: ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Two Bot Squads', explanation: `${a} cyan + ${b} amber.`, transformedExpression: `${a} + ${b}` },
-          MAKE_10: { label: 'Check 10-Frame', explanation: `See how close ${ans} is to 10.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: '5-Anchor', explanation: ans >= 5 ? `Group a 5 first.` : `Count on.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'word-problem-operation-mixup',
-      };
-    },
-    detours: [makeCountOnDetour('K.OA.2')],
-  },
-  {
-    id: 'k-oa-6',
-    title: 'Separating Word Problems ≤10',
-    shortLabel: 'Separate ≤10',
-    standardCode: 'K.OA.2',
-    description: 'Solve subtraction word problems within 10 by taking apart.',
-    tutorTip: 'Use the number line or number bond to show what remains.',
-    generateProblem: () => {
+      const isJoin = randInt(0, 1) === 1;
+      if (isJoin) {
+        const a = randInt(3, 6);
+        const b = randInt(2, 10 - a);
+        const ans = a + b;
+        return {
+          id: uid('prob'),
+          standardCode: 'K.OA.2',
+          prompt: `${a} arcade bots are online. ${b} more bots join them. How many bots total?`,
+          expression: `${a} + ${b} = ?`,
+          answer: String(ans),
+          choices: buildNumericChoices(ans, [ans - 1, ans + 1, Math.abs(a - b)], 1),
+          inputMode: 'choice',
+          visualModel: 'ten-frame',
+          alternateVisuals: ['ten-frame', 'number-line'],
+          visualData: { a, b, target: 10 },
+          nextStepPrompt: 'Combine the two groups of bots.',
+          hint: `Start at ${a} and count on ${b}: ${ans}.`,
+          strategies: {
+            SPLIT: { label: 'Two Squads', explanation: `${a} cyan + ${b} amber.`, transformedExpression: `${a} + ${b}` },
+            MAKE_10: { label: 'Check 10-Frame', explanation: `See how close ${ans} is to 10.`, transformedExpression: String(ans) },
+            FRIENDLY_CHUNKS: { label: '5-Anchor', explanation: ans >= 5 ? 'Group a 5 first.' : 'Count on.', transformedExpression: String(ans) },
+          },
+          diagnoseMisconception: () => 'added-instead-of-subtracted',
+        };
+      }
       const whole = randInt(6, 10);
       const take = randInt(2, whole - 1);
       const ans = whole - take;
@@ -725,45 +864,13 @@ const kOaNodes: CurriculumNode[] = [
         hint: `${whole} - ${take} = ${ans}.`,
         strategies: {
           SPLIT: { label: 'Part-Whole', explanation: `Whole ${whole}, one part ${take}.`, transformedExpression: `${whole} - ${take}` },
-          MAKE_10: { label: 'Think Addition', explanation: `${take} + ? = ${whole}.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Hop Back', explanation: `Jump back ${take}.`, transformedExpression: `${ans}` },
+          MAKE_10: { label: 'Think Addition', explanation: `${take} + ? = ${whole}.`, transformedExpression: String(ans) },
+          FRIENDLY_CHUNKS: { label: 'Hop Back', explanation: `Jump back ${take}.`, transformedExpression: String(ans) },
         },
         diagnoseMisconception: () => 'added-instead-of-subtracted',
       };
     },
-    detours: [
-      {
-        id: 'k-oa-6-detour',
-        misconceptionId: 'added-instead-of-subtracted',
-        title: 'Detour: Separating Means Fewer Left',
-        misconceptionLabel: 'Added quantities in a take-away story',
-        description: 'Identify whether the story joins or separates.',
-        standardCode: 'K.OA.2',
-        generateProblem: () => {
-          const whole = randInt(6, 9);
-          const take = randInt(2, 4);
-          return {
-            id: uid('prob'),
-            standardCode: 'K.OA.2',
-            prompt: `${whole} gems, and ${take} are spent. Are there MORE or FEWER left? Find the exact number.`,
-            expression: `${whole} - ${take} = ?`,
-            answer: String(whole - take),
-            choices: buildNumericChoices(whole - take, [whole + take, whole, take], 1),
-            inputMode: 'choice',
-            visualModel: 'number-line',
-            alternateVisuals: ['number-line'],
-            visualData: { min: 0, max: 10, start: whole, jumps: Array(take).fill(-1) },
-            nextStepPrompt: 'Hop left from ' + whole + ' by ' + take + '.',
-            hint: `Spending gems makes it smaller: ${whole - take}.`,
-            strategies: {
-              SPLIT: { label: 'Leftover Part', explanation: 'Take away part.', transformedExpression: `${whole} - ${take}` },
-              MAKE_10: { label: 'Check < Whole', explanation: `Answer < ${whole}.`, transformedExpression: `${whole - take}` },
-              FRIENDLY_CHUNKS: { label: 'Count Back', explanation: `Hop back ${take}.`, transformedExpression: `${whole - take}` },
-            },
-          };
-        },
-      },
-    ],
+    detours: [subtractDirectionDetour],
   },
 ];
 
@@ -799,38 +906,7 @@ const kNbtNodes: CurriculumNode[] = [
         diagnoseMisconception: () => 'teen-place-value-confusion',
       };
     },
-    detours: [
-      {
-        id: 'k-nbt-1-detour',
-        misconceptionId: 'teen-place-value-confusion',
-        title: 'Detour: Why 13 is 10 + 3 (Not 1 + 3)',
-        misconceptionLabel: 'Treated the tens digit 1 as 1 one instead of 10 ones',
-        description: 'See the 10-bundle inside teen numbers.',
-        standardCode: 'K.NBT.1',
-        generateProblem: () => {
-          const ones = randInt(1, 5);
-          return {
-            id: uid('prob'),
-            standardCode: 'K.NBT.1',
-            prompt: `In ${10 + ones}, the "1" stands for 10 ones! What number is 10 + ${ones}?`,
-            expression: `10 + ${ones} = ?`,
-            answer: String(10 + ones),
-            choices: buildNumericChoices(10 + ones, [1 + ones, ones, 20 + ones], 1),
-            inputMode: 'choice',
-            visualModel: 'base-10',
-            alternateVisuals: ['base-10'],
-            visualData: { tens: 1, ones },
-            nextStepPrompt: 'Count the 10-rod as 10, then count the ones.',
-            hint: `10 + ${ones} = ${10 + ones}, NOT ${1 + ones}!`,
-            strategies: {
-              SPLIT: { label: '10-Rod = 10', explanation: '1 rod = 10 ones.', transformedExpression: `10 + ${ones}` },
-              MAKE_10: { label: 'Ten Frame', explanation: 'Full 10 + extra.', transformedExpression: `${10 + ones}` },
-              FRIENDLY_CHUNKS: { label: 'Teen Structure', explanation: '10 + ' + ones, transformedExpression: `${10 + ones}` },
-            },
-          };
-        },
-      },
-    ],
+    detours: [teenPlaceValueDetour],
   },
   {
     id: 'k-nbt-2',
@@ -863,7 +939,7 @@ const kNbtNodes: CurriculumNode[] = [
         diagnoseMisconception: () => 'teen-place-value-confusion',
       };
     },
-    detours: [],
+    detours: [teenPlaceValueDetour],
   },
   {
     id: 'k-nbt-3',
@@ -896,7 +972,7 @@ const kNbtNodes: CurriculumNode[] = [
         diagnoseMisconception: () => 'teen-place-value-confusion',
       };
     },
-    detours: [],
+    detours: [teenPlaceValueDetour],
   },
   {
     id: 'k-nbt-4',
@@ -929,7 +1005,7 @@ const kNbtNodes: CurriculumNode[] = [
         diagnoseMisconception: () => 'teen-place-value-confusion',
       };
     },
-    detours: [],
+    detours: [teenPlaceValueDetour],
   },
   {
     id: 'k-nbt-5',
@@ -959,10 +1035,10 @@ const kNbtNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Full Ten', explanation: 'One full ten-frame.', transformedExpression: `10` },
           FRIENDLY_CHUNKS: { label: 'Bundle of 10', explanation: 'Always 10 for teens.', transformedExpression: `10` },
         },
-        diagnoseMisconception: (w) => (w === '1' ? 'teen-place-value-confusion' : null),
+        diagnoseMisconception: () => 'teen-place-value-confusion',
       };
     },
-    detours: [],
+    detours: [teenPlaceValueDetour],
   },
   {
     id: 'k-nbt-6',
@@ -994,53 +1070,48 @@ const kNbtNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Distance to 20', explanation: 'Closer to 20 is bigger.', transformedExpression: `${a} ${sym} ${b}` },
           FRIENDLY_CHUNKS: { label: 'Number Line', explanation: 'Further right is greater.', transformedExpression: `${a} ${sym} ${b}` },
         },
-        diagnoseMisconception: () => 'symbol-direction-flip',
+        diagnoseMisconception: () => 'teen-place-value-confusion',
       };
     },
-    detours: [],
+    detours: [teenPlaceValueDetour],
   },
 ];
 
-const kMdGNodes: CurriculumNode[] = [
+const kMdNodes: CurriculumNode[] = [
   {
     id: 'k-md-1',
-    title: 'Compare Length & Height',
-    shortLabel: 'Length Compare',
-    standardCode: 'K.MD.1 / K.MD.2',
-    description: 'Directly compare two objects to see which is longer or shorter.',
-    tutorTip: 'Remind students to align both bars at 0 before comparing.',
-    generateProblem: () => {
-      const a = randInt(3, 9);
-      const b = a >= 6 ? randInt(2, 5) : randInt(6, 10);
-      const longer = a > b ? 'Bar A' : 'Bar B';
-      return {
-        id: uid('prob'),
-        standardCode: 'K.MD.2',
-        prompt: `Bar A is ${a} units long. Bar B is ${b} units long. Which bar is LONGER?`,
-        expression: `A (${a}) vs B (${b})`,
-        answer: longer,
-        choices: ['Bar A', 'Bar B', 'Equal'],
-        inputMode: 'choice',
-        visualModel: 'measurement-ruler',
-        alternateVisuals: ['measurement-ruler'],
-        visualData: { subtype: 'ruler', lengthValue: a, secondLengthValue: b, unit: 'cubes' },
-        nextStepPrompt: 'Look at which bar reaches further on the unit ruler.',
-        hint: `${longer} has more units (${Math.max(a, b)} > ${Math.min(a, b)}).`,
-        strategies: {
-          SPLIT: { label: 'Align at 0', explanation: 'Start both bars at 0.', transformedExpression: `${a} vs ${b}` },
-          MAKE_10: { label: 'Compare to 5', explanation: 'See which passes 5.', transformedExpression: `${longer}` },
-          FRIENDLY_CHUNKS: { label: 'Difference', explanation: `Longer by ${Math.abs(a - b)} units.`, transformedExpression: `${longer}` },
-        },
-        diagnoseMisconception: () => 'confused-longer-shorter',
-      };
-    },
+    title: 'Measurable Attributes (Length & Weight)',
+    shortLabel: 'Attributes',
+    standardCode: 'K.MD.1',
+    description: 'Describe measurable attributes of objects, such as length, height, or weight.',
+    tutorTip: 'Ask: "Can we measure how LONG it is or how HEAVY it is? Color is NOT measurable!"',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: 'K.MD.1',
+      prompt: 'Which of these is a MEASURABLE attribute of a backpack (you can measure it with a tool)?',
+      expression: 'Measurable Attribute?',
+      answer: 'Weight (how heavy it is)',
+      choices: ['Weight (how heavy it is)', 'Favorite color', 'Brand name', 'Sticker picture'],
+      inputMode: 'choice',
+      visualModel: 'balance-scale',
+      alternateVisuals: ['balance-scale', 'measurement-ruler'],
+      visualData: { comparisonItems: { leftLabel: 'Heavy', leftVal: 8, rightLabel: 'Light', rightVal: 3 } },
+      nextStepPrompt: 'Pick the attribute you can measure with a scale or ruler.',
+      hint: 'Length, height, and weight are measurable attributes!',
+      strategies: {
+        SPLIT: { label: 'Measure Test', explanation: 'Can you use a ruler or scale?', transformedExpression: 'Weight' },
+        MAKE_10: { label: 'More / Less', explanation: 'Can one have more or less of it?', transformedExpression: 'Weight' },
+        FRIENDLY_CHUNKS: { label: 'Attribute', explanation: 'Weight / Length', transformedExpression: 'Weight' },
+      },
+      diagnoseMisconception: () => 'confused-longer-shorter',
+    }),
     detours: [
       {
         id: 'k-md-1-detour',
         misconceptionId: 'confused-longer-shorter',
         title: 'Detour: Longer Means More Units',
-        misconceptionLabel: 'Confused longer with shorter',
-        description: 'Match the word LONGER to the larger number of units.',
+        misconceptionLabel: 'Confused longer with shorter or non-measurable traits',
+        description: 'Match LONGER to the bar with more unit blocks.',
         standardCode: 'K.MD.2',
         generateProblem: () => ({
           id: uid('prob'),
@@ -1066,14 +1137,81 @@ const kMdGNodes: CurriculumNode[] = [
   },
   {
     id: 'k-md-2',
-    title: 'Classify & Count Categories',
+    title: 'Compare Lengths (Longer / Shorter)',
+    shortLabel: 'Length Compare',
+    standardCode: 'K.MD.2',
+    description: 'Directly compare two objects to see which has more or less length.',
+    tutorTip: 'Remind students to align both bars at 0 before comparing.',
+    generateProblem: () => {
+      const a = randInt(3, 9);
+      const b = a >= 6 ? randInt(2, 5) : randInt(6, 10);
+      const longer = a > b ? 'Bar A' : 'Bar B';
+      return {
+        id: uid('prob'),
+        standardCode: 'K.MD.2',
+        prompt: `Bar A is ${a} units long. Bar B is ${b} units long. Which bar is LONGER?`,
+        expression: `A (${a}) vs B (${b})`,
+        answer: longer,
+        choices: ['Bar A', 'Bar B', 'Equal'],
+        inputMode: 'choice',
+        visualModel: 'measurement-ruler',
+        alternateVisuals: ['measurement-ruler'],
+        visualData: { subtype: 'ruler', lengthValue: a, secondLengthValue: b, unit: 'cubes' },
+        nextStepPrompt: 'Look at which bar reaches further on the unit ruler.',
+        hint: `${longer} has more units (${Math.max(a, b)} > ${Math.min(a, b)}).`,
+        strategies: {
+          SPLIT: { label: 'Align at 0', explanation: 'Start both bars at 0.', transformedExpression: `${a} vs ${b}` },
+          MAKE_10: { label: 'Compare to 5', explanation: 'See which passes 5.', transformedExpression: longer },
+          FRIENDLY_CHUNKS: { label: 'Difference', explanation: `Longer by ${Math.abs(a - b)} units.`, transformedExpression: longer },
+        },
+        diagnoseMisconception: () => 'confused-longer-shorter',
+      };
+    },
+    detours: [],
+  },
+  {
+    id: 'k-md-3',
+    title: 'Compare Weights (Heavier / Lighter)',
+    shortLabel: 'Weight Scale',
+    standardCode: 'K.MD.2',
+    description: 'Directly compare two objects on a balance scale to describe heavier vs. lighter.',
+    tutorTip: 'The heavier object pushes its side of the balance scale DOWN!',
+    generateProblem: () => {
+      const a = randInt(6, 10);
+      const b = randInt(2, 5);
+      return {
+        id: uid('prob'),
+        standardCode: 'K.MD.2',
+        prompt: `Box A weighs ${a} units. Box B weighs ${b} units. Which box is HEAVIER (tips the scale down)?`,
+        expression: `${a} units vs ${b} units`,
+        answer: 'Box A',
+        choices: ['Box A', 'Box B', 'Same weight'],
+        inputMode: 'choice',
+        visualModel: 'balance-scale',
+        alternateVisuals: ['balance-scale'],
+        visualData: { comparisonItems: { leftLabel: `Box A (${a})`, leftVal: a, rightLabel: `Box B (${b})`, rightVal: b } },
+        nextStepPrompt: 'Look at which pan tips DOWN on the scale.',
+        hint: `Box A (${a}) > Box B (${b}), so Box A is heavier.`,
+        strategies: {
+          SPLIT: { label: 'Scale Tilt', explanation: 'Heavier side drops down.', transformedExpression: 'Box A' },
+          MAKE_10: { label: 'Compare Counts', explanation: `${a} > ${b}.`, transformedExpression: 'Box A' },
+          FRIENDLY_CHUNKS: { label: 'Heavier', explanation: 'Box A', transformedExpression: 'Box A' },
+        },
+        diagnoseMisconception: () => 'confused-longer-shorter',
+      };
+    },
+    detours: [],
+  },
+  {
+    id: 'k-md-4',
+    title: 'Classify & Count Categories (≤10)',
     shortLabel: 'Sort & Count',
     standardCode: 'K.MD.3',
-    description: 'Count objects in categories (≤10) and find which category has more.',
-    tutorTip: 'Compare category counts using 5-frames or ten-frames.',
+    description: 'Classify objects into categories and count the numbers in each category (≤10).',
+    tutorTip: 'Count each sorted group carefully using the number bond.',
     generateProblem: () => {
-      const c1 = randInt(3, 8);
-      const c2 = randInt(2, 7);
+      const c1 = randInt(3, 6);
+      const c2 = randInt(2, 4);
       const total = c1 + c2;
       return {
         id: uid('prob'),
@@ -1090,21 +1228,127 @@ const kMdGNodes: CurriculumNode[] = [
         hint: `${c1} + ${c2} = ${total}.`,
         strategies: {
           SPLIT: { label: 'Two Categories', explanation: `Cyan (${c1}) + Amber (${c2}).`, transformedExpression: `${c1} + ${c2}` },
-          MAKE_10: { label: 'Make 10 First', explanation: total >= 10 ? `Make 10, then add ${total - 10}.` : `Total is ${total}.`, transformedExpression: `${total}` },
-          FRIENDLY_CHUNKS: { label: 'Count On', explanation: `Start at ${Math.max(c1, c2)}.`, transformedExpression: `${total}` },
+          MAKE_10: { label: 'Make 10 Check', explanation: total === 10 ? 'Makes 10!' : `Total is ${total}.`, transformedExpression: String(total) },
+          FRIENDLY_CHUNKS: { label: 'Count On', explanation: `Start at ${Math.max(c1, c2)}.`, transformedExpression: String(total) },
         },
-        diagnoseMisconception: () => 'category-count-error',
+        diagnoseMisconception: () => 'confused-longer-shorter',
       };
     },
     detours: [],
   },
   {
+    id: 'k-md-5',
+    title: 'Compare Sorted Categories',
+    shortLabel: 'More / Fewer',
+    standardCode: 'K.MD.3',
+    description: 'Compare two sorted categories to see which category has more or fewer objects.',
+    tutorTip: 'Line up both category bars to see which one is taller/longer.',
+    generateProblem: () => {
+      const stars = randInt(5, 9);
+      const moons = randInt(2, 4);
+      return {
+        id: uid('prob'),
+        standardCode: 'K.MD.3',
+        prompt: `Category 1 has ${stars} Stars. Category 2 has ${moons} Moons. Which category has MORE?`,
+        expression: `Stars (${stars}) vs Moons (${moons})`,
+        answer: 'Stars',
+        choices: ['Stars', 'Moons', 'Equal'],
+        inputMode: 'choice',
+        visualModel: 'measurement-ruler',
+        alternateVisuals: ['measurement-ruler', 'balance-scale'],
+        visualData: { subtype: 'ruler', lengthValue: stars, secondLengthValue: moons, unit: 'cubes' },
+        nextStepPrompt: 'Compare the two counts.',
+        hint: `${stars} > ${moons}, so Stars has more!`,
+        strategies: {
+          SPLIT: { label: 'Compare Bars', explanation: `${stars} vs ${moons}.`, transformedExpression: 'Stars' },
+          MAKE_10: { label: '5-Anchor', explanation: `${stars} ≥ 5 > ${moons}.`, transformedExpression: 'Stars' },
+          FRIENDLY_CHUNKS: { label: 'Greater Count', explanation: 'Stars', transformedExpression: 'Stars' },
+        },
+        diagnoseMisconception: () => 'confused-longer-shorter',
+      };
+    },
+    detours: [],
+  },
+  {
+    id: 'k-md-6',
+    title: 'Sort Categories by Count',
+    shortLabel: 'Order Counts',
+    standardCode: 'K.MD.3',
+    description: 'Sort three categories by count from fewest to most.',
+    tutorTip: 'Find the smallest count first, then the middle, then the largest!',
+    generateProblem: () => {
+      const a = randInt(2, 3);
+      const b = randInt(5, 6);
+      const c = randInt(8, 9);
+      return {
+        id: uid('prob'),
+        standardCode: 'K.MD.3',
+        prompt: `Three groups have ${b} Circles, ${a} Triangles, and ${c} Squares. Which order goes from FEWEST to MOST?`,
+        expression: `Order ${a}, ${b}, ${c} (Least → Greatest)`,
+        answer: `${a}, ${b}, ${c}`,
+        choices: [`${a}, ${b}, ${c}`, `${c}, ${b}, ${a}`, `${b}, ${a}, ${c}`, `${a}, ${c}, ${b}`],
+        inputMode: 'choice',
+        visualModel: 'number-line',
+        alternateVisuals: ['number-line'],
+        visualData: { min: 0, max: 10, start: a, jumps: [b - a, c - b] },
+        nextStepPrompt: 'Start with the smallest number first.',
+        hint: `${a} < ${b} < ${c}.`,
+        strategies: {
+          SPLIT: { label: 'Smallest First', explanation: `${a} is fewest.`, transformedExpression: `${a}, ${b}, ${c}` },
+          MAKE_10: { label: 'Number Line', explanation: 'Left to right on 0–10 line.', transformedExpression: `${a}, ${b}, ${c}` },
+          FRIENDLY_CHUNKS: { label: 'Sort Order', explanation: `${a}, ${b}, ${c}`, transformedExpression: `${a}, ${b}, ${c}` },
+        },
+        diagnoseMisconception: () => 'confused-longer-shorter',
+      };
+    },
+    detours: [],
+  },
+];
+
+const kGNodes: CurriculumNode[] = [
+  {
+    id: 'k-g-0',
+    title: 'Position Words (Above, Below, Beside)',
+    shortLabel: 'Positions',
+    standardCode: 'K.G.1',
+    description: 'Describe relative positions of shapes using above, below, beside, in front of, behind, and next to.',
+    tutorTip: 'Use real classroom objects or the HUD panels ("Top HUD is ABOVE the stage!") to practice position words.',
+    generateProblem: () => {
+      const pos = pickRandom([
+        { q: 'The Top HUD Bar is ____ the Main Stage.', a: 'ABOVE' },
+        { q: 'The Bottom Strategy Cards are ____ the Main Stage.', a: 'BELOW' },
+        { q: 'The Logic Tree Map on desktop is ____ the Main Stage.', a: 'BESIDE / NEXT TO' },
+      ]);
+      return {
+        id: uid('prob'),
+        standardCode: 'K.G.1',
+        prompt: pos.q,
+        expression: 'Choose the Position Word',
+        answer: pos.a,
+        choices: ['ABOVE', 'BELOW', 'BESIDE / NEXT TO', 'INSIDE'],
+        inputMode: 'choice',
+        visualModel: 'shape-composer',
+        alternateVisuals: ['shape-composer'],
+        visualData: { subtype: 'shapes', shapeNames: ['Square'] },
+        nextStepPrompt: 'Look at where the panel sits on your screen!',
+        hint: `Correct position: ${pos.a}.`,
+        strategies: {
+          SPLIT: { label: 'Screen Map', explanation: 'Top = above, Bottom = below, Side = beside.', transformedExpression: pos.a },
+          MAKE_10: { label: 'Relative Spot', explanation: pos.a, transformedExpression: pos.a },
+          FRIENDLY_CHUNKS: { label: 'Position', explanation: pos.a, transformedExpression: pos.a },
+        },
+        diagnoseMisconception: () => 'shape-side-count-error',
+      };
+    },
+    detours: [shapeAttributesDetour],
+  },
+  {
     id: 'k-g-1',
-    title: 'Identify 2D Shapes (Flat)',
+    title: 'Identify 2D Shapes (Any Size/Turn)',
     shortLabel: '2D Shapes',
-    standardCode: 'K.G.2 / K.G.3',
-    description: 'Identify squares, circles, triangles, rectangles, and hexagons regardless of orientation.',
-    tutorTip: 'Count sides and corners (vertices) — orientation does not change the shape!',
+    standardCode: 'K.G.2',
+    description: 'Correctly name squares, circles, triangles, rectangles, and hexagons regardless of orientation or size.',
+    tutorTip: 'Count sides and corners (vertices) — turning a shape does not change its name!',
     generateProblem: () => {
       const shapes = [
         { name: 'Triangle', sides: 3 },
@@ -1127,13 +1371,13 @@ const kMdGNodes: CurriculumNode[] = [
         hint: `A ${chosen.name} always has ${chosen.sides} sides!`,
         strategies: {
           SPLIT: { label: 'Count Sides', explanation: `Trace each straight side: ${chosen.sides}.`, transformedExpression: `${chosen.sides} sides` },
-          MAKE_10: { label: 'Corner Check', explanation: `Count vertices: ${chosen.sides}.`, transformedExpression: `${chosen.name}` },
-          FRIENDLY_CHUNKS: { label: '2D Flat', explanation: 'Lies flat in a plane.', transformedExpression: `${chosen.name}` },
+          MAKE_10: { label: 'Corner Check', explanation: `Count vertices: ${chosen.sides}.`, transformedExpression: chosen.name },
+          FRIENDLY_CHUNKS: { label: '2D Flat', explanation: 'Lies flat in a plane.', transformedExpression: chosen.name },
         },
         diagnoseMisconception: () => 'shape-side-count-error',
       };
     },
-    detours: [],
+    detours: [shapeAttributesDetour],
   },
   {
     id: 'k-g-2',
@@ -1141,7 +1385,7 @@ const kMdGNodes: CurriculumNode[] = [
     shortLabel: 'Flat vs Solid',
     standardCode: 'K.G.3',
     description: 'Distinguish 2D flat shapes from 3D solid shapes (cube, cone, cylinder, sphere).',
-    tutorTip: 'Flat shapes can be drawn on paper; solid shapes can be held like a ball or box.',
+    tutorTip: 'Flat shapes lie flat on paper; solid shapes take up 3D space like a box or ball.',
     generateProblem: () => {
       const solids = ['Cube', 'Sphere', 'Cylinder', 'Cone'];
       const target = pickRandom(solids);
@@ -1163,44 +1407,79 @@ const kMdGNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Real World', explanation: `Think of a real ${target.toLowerCase()}.`, transformedExpression: target },
           FRIENDLY_CHUNKS: { label: '3D Check', explanation: `${target} is 3D.`, transformedExpression: target },
         },
-        diagnoseMisconception: () => 'flat-vs-solid-confusion',
+        diagnoseMisconception: () => 'shape-side-count-error',
       };
     },
-    detours: [],
+    detours: [shapeAttributesDetour],
   },
   {
     id: 'k-g-3',
-    title: 'Compare Corners & Sides',
+    title: 'Compare Sides & Corners',
     shortLabel: 'Vertices',
     standardCode: 'K.G.4',
     description: 'Analyze similarities and differences in sides and vertices of shapes.',
     tutorTip: 'Ask: "How many more sides does a hexagon have than a triangle?"',
-    generateProblem: () => {
-      return {
-        id: uid('prob'),
-        standardCode: 'K.G.4',
-        prompt: 'A Hexagon has 6 sides. A Triangle has 3 sides. How many MORE sides does the Hexagon have?',
-        expression: `6 - 3 = ?`,
-        answer: '3',
-        choices: ['2', '3', '4', '9'],
-        inputMode: 'choice',
-        visualModel: 'shape-composer',
-        alternateVisuals: ['shape-composer', 'number-bond'],
-        visualData: { subtype: 'shapes', shapeNames: ['Hexagon', 'Triangle'] },
-        nextStepPrompt: 'Compare 6 sides and 3 sides.',
-        hint: '6 - 3 = 3 more sides.',
-        strategies: {
-          SPLIT: { label: 'Split 6', explanation: '6 = 3 + 3.', transformedExpression: '6 - 3 = 3' },
-          MAKE_10: { label: 'Double 3', explanation: '3 + 3 = 6.', transformedExpression: '3' },
-          FRIENDLY_CHUNKS: { label: 'Compare', explanation: '3 extra sides.', transformedExpression: '3' },
-        },
-        diagnoseMisconception: () => 'added-instead-of-subtracted',
-      };
-    },
-    detours: [],
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: 'K.G.4',
+      prompt: 'A Hexagon has 6 sides. A Triangle has 3 sides. How many MORE sides does the Hexagon have?',
+      expression: `6 - 3 = ?`,
+      answer: '3',
+      choices: ['2', '3', '4', '9'],
+      inputMode: 'choice',
+      visualModel: 'shape-composer',
+      alternateVisuals: ['shape-composer', 'number-bond'],
+      visualData: { subtype: 'shapes', shapeNames: ['Hexagon', 'Triangle'] },
+      nextStepPrompt: 'Compare 6 sides and 3 sides.',
+      hint: '6 - 3 = 3 more sides.',
+      strategies: {
+        SPLIT: { label: 'Split 6', explanation: '6 = 3 + 3.', transformedExpression: '6 - 3 = 3' },
+        MAKE_10: { label: 'Double 3', explanation: '3 + 3 = 6.', transformedExpression: '3' },
+        FRIENDLY_CHUNKS: { label: 'Compare', explanation: '3 extra sides.', transformedExpression: '3' },
+      },
+      diagnoseMisconception: () => 'shape-side-count-error',
+    }),
+    detours: [shapeAttributesDetour],
   },
   {
     id: 'k-g-4',
+    title: 'Build Shapes from Sticks & Corners',
+    shortLabel: 'Build Shapes',
+    standardCode: 'K.G.5',
+    description: 'Model shapes in the world by building them from sticks (sides) and clay balls (corners).',
+    tutorTip: 'Every closed polygon needs the SAME number of sticks (sides) and clay balls (corners)!',
+    generateProblem: () => {
+      const items = [
+        { shape: 'Square', sticks: 4, extra: '4 equal sticks' },
+        { shape: 'Triangle', sticks: 3, extra: '3 sticks' },
+        { shape: 'Hexagon', sticks: 6, extra: '6 sticks' },
+      ];
+      const item = pickRandom(items);
+      return {
+        id: uid('prob'),
+        standardCode: 'K.G.5',
+        prompt: `You have ${item.extra} and ${item.sticks} clay corners. What closed shape can you build?`,
+        expression: `${item.sticks} sticks + ${item.sticks} corners → ?`,
+        answer: item.shape,
+        choices: ['Triangle', 'Square', 'Hexagon', 'Circle'],
+        inputMode: 'choice',
+        visualModel: 'shape-composer',
+        alternateVisuals: ['shape-composer'],
+        visualData: { subtype: 'shapes', shapeNames: [item.shape] },
+        nextStepPrompt: `Match ${item.sticks} straight sticks to the shape with ${item.sticks} sides.`,
+        hint: `${item.sticks} sticks + ${item.sticks} corners builds a ${item.shape}!`,
+        strategies: {
+          SPLIT: { label: 'Count Sticks', explanation: `${item.sticks} straight sides.`, transformedExpression: item.shape },
+          MAKE_10: { label: 'Count Corners', explanation: `${item.sticks} vertices.`, transformedExpression: item.shape },
+          FRIENDLY_CHUNKS: { label: 'Model', explanation: item.shape, transformedExpression: item.shape },
+        },
+        diagnoseMisconception: () => 'shape-side-count-error',
+      };
+    },
+    detours: [shapeAttributesDetour],
+  },
+  {
+    id: 'k-g-5',
     title: 'Compose Larger Shapes',
     shortLabel: 'Compose Shapes',
     standardCode: 'K.G.6',
@@ -1231,10 +1510,10 @@ const kMdGNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Full Side Snap', explanation: 'Edges align cleanly.', transformedExpression: item.result },
           FRIENDLY_CHUNKS: { label: 'Shape Builder', explanation: 'Combine parts.', transformedExpression: item.result },
         },
-        diagnoseMisconception: () => 'shape-composition-error',
+        diagnoseMisconception: () => 'shape-side-count-error',
       };
     },
-    detours: [],
+    detours: [shapeAttributesDetour],
   },
 ];
 
@@ -1249,14 +1528,14 @@ export const kindergartenCurriculum: GradeCurriculum = {
       id: 'K.CC',
       code: 'K.CC',
       name: 'Counting & Cardinality',
-      description: 'Subitizing 1–10 on ten-frames, counting on to 100, and comparing quantities (>, <, =).',
+      description: 'Zero, subitizing 1–10 on ten-frames, cardinality, counting to 20 & 100, and comparing (>, <, =).',
       nodes: kCcNodes,
     },
     {
       id: 'K.OA',
       code: 'K.OA',
       name: 'Operations & Algebraic Thinking',
-      description: 'Fluency within 5, decomposing ≤10 into multiple number-bond pairs, and Make-10 partners.',
+      description: 'Fluency within 5, decomposing ≤10 into multiple number-bond pairs, Make-10 partners, and stories.',
       nodes: kOaNodes,
     },
     {
@@ -1267,11 +1546,18 @@ export const kindergartenCurriculum: GradeCurriculum = {
       nodes: kNbtNodes,
     },
     {
-      id: 'K.MD_G',
-      code: 'K.MD / K.G',
-      name: 'Measurement, Data & Geometry',
-      description: 'Measurable attributes, sorting categories, 2D/3D shapes, and composing larger shapes.',
-      nodes: kMdGNodes,
+      id: 'K.MD',
+      code: 'K.MD',
+      name: 'Measurement & Data',
+      description: 'Measurable attributes (length, weight), direct comparisons, and classifying/sorting categories ≤10.',
+      nodes: kMdNodes,
+    },
+    {
+      id: 'K.G',
+      code: 'K.G',
+      name: 'Geometry',
+      description: 'Position words, 2D/3D shapes regardless of size/turn, sides/corners, building, and composing shapes.',
+      nodes: kGNodes,
     },
   ],
 };
