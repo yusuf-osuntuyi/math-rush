@@ -18,6 +18,20 @@ import { PixelAvatar, CharacterChoice } from './components/PixelAvatar';
 import { VisualLessonPanel } from './components/VisualLessonPanel';
 import { TutorScratchpad } from './components/TutorScratchpad';
 import { MasteryProgressBar } from './components/MasteryProgressBar';
+import { SignInModal } from './components/SignInModal';
+import { StudentProfileModal } from './components/StudentProfileModal';
+import { ProgressTrackerModal } from './components/ProgressTrackerModal';
+import {
+  AuthProvider,
+  StudentAccount,
+  StudentProfile,
+  createStudentAccount,
+  defaultProfile,
+  loadActiveStudentId,
+  loadStudentAccounts,
+  saveActiveStudentId,
+  saveStudentAccounts,
+} from './data/studentStore';
 import { playStrategyBeep, playCorrectChime, playDetourAlert, startArcadeMusic, stopArcadeMusic, unlockAudioContext } from './utils/soundFx';
 import {
   Zap,
@@ -42,6 +56,9 @@ import {
   X,
   PenTool,
   Music,
+  BarChart3,
+  LogIn,
+  User,
 } from 'lucide-react';
 
 type GameMode = 'LOGIC_TREE' | 'MATH_RUSH';
@@ -53,6 +70,8 @@ const STORAGE_KEYS = {
   COMPLETED: 'math_rush_completed_nodes_v1',
   CHARACTER: 'math_rush_character_v1',
   ACCESS_PROFILE: 'math_rush_access_profile_v1',
+  GUEST_PROFILE: 'math_rush_guest_profile_v1',
+  PROBLEMS_SOLVED: 'math_rush_problems_solved_v1',
 };
 
 interface AccessProfile {
@@ -156,16 +175,40 @@ export function App() {
   const [showHint, setShowHint] = useState<boolean>(false);
   const [reportOpen, setReportOpen] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
+  const [signInOpen, setSignInOpen] = useState<boolean>(false);
+  const [profileOpen, setProfileOpen] = useState<boolean>(false);
+  const [progressOpen, setProgressOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
   const [tutorDraw, setTutorDraw] = useState<boolean>(false);
+
+  // Student Accounts, Profile & Progress Tracker state
+  const [accounts, setAccounts] = useState<StudentAccount[]>(() => loadStudentAccounts());
+  const [activeStudentId, setActiveStudentId] = useState<string | null>(() => loadActiveStudentId());
+  const activeStudent = useMemo(
+    () => accounts.find((a) => a.id === activeStudentId) ?? null,
+    [accounts, activeStudentId]
+  );
 
   // Character Choice (Young Boy or Young Girl) & Neurodivergent Support
   const [character, setCharacter] = useState<CharacterChoice>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.CHARACTER);
     return saved === 'girl' ? 'girl' : 'boy';
   });
+  const [guestProfile, setGuestProfile] = useState<StudentProfile>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.GUEST_PROFILE);
+      return saved ? JSON.parse(saved) : defaultProfile('boy');
+    } catch {
+      return defaultProfile('boy');
+    }
+  });
+  const [problemsSolved, setProblemsSolved] = useState<number>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.PROBLEMS_SOLVED);
+    return saved ? Number(saved) : 0;
+  });
+  const currentAvatar = activeStudent?.profile.avatar ?? guestProfile.avatar;
   const [accessProfile, setAccessProfile] = useState<AccessProfile>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.ACCESS_PROFILE);
@@ -200,6 +243,45 @@ export function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.ACCESS_PROFILE, JSON.stringify(accessProfile));
   }, [accessProfile]);
+
+  useEffect(() => {
+    saveStudentAccounts(accounts);
+  }, [accounts]);
+
+  useEffect(() => {
+    saveActiveStudentId(activeStudentId);
+  }, [activeStudentId]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.GUEST_PROFILE, JSON.stringify(guestProfile));
+  }, [guestProfile]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.PROBLEMS_SOLVED, String(problemsSolved));
+  }, [problemsSolved]);
+
+  // Sync active student's progress automatically whenever progress state changes
+  useEffect(() => {
+    if (!activeStudentId) return;
+    setAccounts((prev) =>
+      prev.map((acc) =>
+        acc.id === activeStudentId
+          ? {
+              ...acc,
+              lastActiveAt: new Date().toISOString(),
+              progress: {
+                completedNodeIds,
+                bestScore,
+                bestStreak,
+                problemsSolved,
+                misconceptions,
+                lastGrade: grade,
+              },
+            }
+          : acc
+      )
+    );
+  }, [activeStudentId, completedNodeIds, bestScore, bestStreak, problemsSolved, misconceptions, grade]);
 
   useEffect(() => {
     if (musicEnabled) {
@@ -372,6 +454,7 @@ export function App() {
           setScore((s) => s + points);
           setStreak(nextStreak);
           setBestStreak((b) => Math.max(b, nextStreak));
+          setProblemsSolved((p) => p + 1);
           setLastPoints(points);
           setTimeout(() => setLastPoints(null), 900);
           setFeedback({
@@ -490,6 +573,104 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleStrategyAction]);
+
+  const applyStudentState = useCallback((student: StudentAccount) => {
+    setPlayerName(student.name);
+    setCompletedNodeIds(student.progress.completedNodeIds);
+    setBestScore(student.progress.bestScore);
+    setBestStreak(student.progress.bestStreak);
+    setProblemsSolved(student.progress.problemsSolved);
+    setMisconceptions(student.progress.misconceptions);
+    setCharacter(student.profile.avatar.base === 'girl' ? 'girl' : 'boy');
+    const targetGrade = student.progress.lastGrade || '1';
+    setGrade(targetGrade);
+    const gData = getGradeCurriculum(targetGrade);
+    const firstDom = gData.domains[0];
+    if (firstDom) {
+      setDomainId(firstDom.id);
+      setCurrentNodeId(firstDom.nodes[0]?.id ?? '');
+    }
+    setActiveDetour(null);
+  }, []);
+
+  const handleSignIn = useCallback(
+    (params: { name: string; email: string; provider: AuthProvider; passcode?: string }) => {
+      const normalizedEmail = params.email.trim().toLowerCase();
+      const existing = accounts.find((a) => a.email === normalizedEmail);
+      if (existing) {
+        if (existing.passcode && params.passcode !== existing.passcode) {
+          return { ok: false, error: 'Incorrect PIN for this student account.' };
+        }
+        setActiveStudentId(existing.id);
+        applyStudentState(existing);
+        return { ok: true };
+      }
+
+      const created = createStudentAccount({
+        name: params.name,
+        email: normalizedEmail,
+        provider: params.provider,
+        passcode: params.passcode,
+        initialAvatarBase: character,
+        initialProgress: {
+          completedNodeIds,
+          bestScore,
+          bestStreak,
+          problemsSolved,
+          misconceptions,
+          lastGrade: grade,
+        },
+      });
+      setAccounts((prev) => [...prev, created]);
+      setActiveStudentId(created.id);
+      setPlayerName(created.name);
+      return { ok: true };
+    },
+    [accounts, applyStudentState, character, completedNodeIds, bestScore, bestStreak, problemsSolved, misconceptions, grade]
+  );
+
+  const handleSwitchAccount = useCallback(
+    (studentId: string) => {
+      const found = accounts.find((a) => a.id === studentId);
+      if (!found) return;
+      setActiveStudentId(found.id);
+      applyStudentState(found);
+    },
+    [accounts, applyStudentState]
+  );
+
+  const handleSignOut = useCallback(() => {
+    setActiveStudentId(null);
+    setPlayerName('Player 1');
+  }, []);
+
+  const handleSaveProfile = useCallback(
+    (newName: string, newProfile: StudentProfile) => {
+      setPlayerName(newName);
+      setCharacter(newProfile.avatar.base === 'girl' ? 'girl' : 'boy');
+      if (activeStudentId) {
+        setAccounts((prev) =>
+          prev.map((acc) =>
+            acc.id === activeStudentId
+              ? { ...acc, name: newName, profile: newProfile }
+              : acc
+          )
+        );
+      } else {
+        setGuestProfile(newProfile);
+      }
+    },
+    [activeStudentId]
+  );
+
+  const handleJumpToLesson = useCallback((targetGrade: GradeId, targetDomainId: string, targetNodeId: string) => {
+    setGrade(targetGrade);
+    setDomainId(targetDomainId);
+    setCurrentNodeId(targetNodeId);
+    setActiveDetour(null);
+    setMode('LOGIC_TREE');
+    setStageView('PRACTICE');
+  }, []);
 
   const multiplier = getMultiplier(streak);
 
@@ -618,11 +799,36 @@ export function App() {
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setCharacter((c) => (c === 'boy' ? 'girl' : 'boy'))}
+                onClick={() => {
+                  setProfileOpen(true);
+                  setMobileMenuOpen(false);
+                }}
                 className="px-2 py-1 rounded border border-cyber-cyan/50 bg-[#090d16] text-cyber-cyan flex items-center gap-1"
               >
-                <PixelAvatar character={character} size={16} />
-                {character === 'boy' ? 'Young Boy' : 'Young Girl'}
+                <PixelAvatar avatar={currentAvatar} size={16} />
+                {activeStudent ? activeStudent.name : 'Profile'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProgressOpen(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="px-2 py-1 rounded border border-cyber-cyan/50 bg-[#090d16] text-cyber-cyan flex items-center gap-1"
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                PROGRESS
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSignInOpen(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="px-2 py-1 rounded border border-cyber-amber/60 bg-[#090d16] text-cyber-amber flex items-center gap-1"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                {activeStudent ? 'ACCOUNT' : 'SIGN IN'}
               </button>
               <button
                 type="button"
@@ -813,14 +1019,38 @@ export function App() {
 
           <button
             type="button"
-            onClick={() => setCharacter((c) => (c === 'boy' ? 'girl' : 'boy'))}
-            title="Switch Character (Young Boy / Young Girl)"
+            onClick={() => setProfileOpen(true)}
+            title="Student Profile & Dynamic Avatar Studio"
             className="px-2 py-1 rounded-lg border border-cyber-cyan/50 bg-[#090d16] hover:border-cyber-cyan flex items-center gap-1.5 transition"
           >
-            <PixelAvatar character={character} size={22} />
-            <span className="text-[11px] font-math font-bold text-cyber-cyan uppercase">
-              {character === 'boy' ? 'BOY' : 'GIRL'}
+            <PixelAvatar avatar={currentAvatar} size={22} />
+            <span className="text-[11px] font-math font-bold text-cyber-cyan max-w-[90px] truncate">
+              {activeStudent ? activeStudent.name : playerName}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setProgressOpen(true)}
+            title="Student Progress Tracker"
+            className="px-2 py-1 rounded-lg border border-cyber-cyan/50 bg-[#090d16] hover:border-cyber-cyan text-[11px] font-math font-bold text-cyber-cyan flex items-center gap-1 transition"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            PROGRESS
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSignInOpen(true)}
+            title="Student Sign-In Portal (Google or Email)"
+            className={`px-2 py-1 rounded-lg border text-[11px] font-math font-bold flex items-center gap-1 transition ${
+              activeStudent
+                ? 'border-cyber-cyan/50 bg-cyber-cyan/10 text-cyber-cyan'
+                : 'border-cyber-amber/70 bg-cyber-amber/15 text-cyber-amber hover:bg-cyber-amber/25'
+            }`}
+          >
+            {activeStudent ? <User className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
+            {activeStudent ? 'ACCOUNT' : 'SIGN IN'}
           </button>
 
           <button
@@ -1390,6 +1620,40 @@ export function App() {
         onClose={() => setLeaderboardOpen(false)}
         bestScore={bestScore}
         entries={leaderboard}
+      />
+
+      <SignInModal
+        isOpen={signInOpen}
+        onClose={() => setSignInOpen(false)}
+        accounts={accounts}
+        activeStudent={activeStudent}
+        onSignIn={handleSignIn}
+        onSwitchAccount={handleSwitchAccount}
+        onSignOut={handleSignOut}
+      />
+
+      <StudentProfileModal
+        isOpen={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        activeStudent={activeStudent}
+        guestName={playerName}
+        guestProfile={guestProfile}
+        onSaveProfile={handleSaveProfile}
+        onOpenSignIn={() => setSignInOpen(true)}
+      />
+
+      <ProgressTrackerModal
+        isOpen={progressOpen}
+        onClose={() => setProgressOpen(false)}
+        activeStudent={activeStudent}
+        guestName={playerName}
+        guestProfile={guestProfile}
+        currentGrade={grade}
+        completedNodeIds={completedNodeIds}
+        bestScore={bestScore}
+        bestStreak={bestStreak}
+        problemsSolved={problemsSolved}
+        onJumpToLesson={handleJumpToLesson}
       />
     </div>
   );
