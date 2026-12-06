@@ -45,6 +45,7 @@ declare global {
 }
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+const AUTH_API_URL = (import.meta.env.VITE_AUTH_API_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
 const HAS_REAL_GOOGLE_CLIENT_ID =
   Boolean(GOOGLE_CLIENT_ID) && !String(GOOGLE_CLIENT_ID).startsWith('your-google-client-id');
 
@@ -91,7 +92,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
       setError(null);
       setGoogleLoading(true);
       try {
-        const res = await fetch('/api/auth/google', {
+        const res = await fetch(`${AUTH_API_URL}/api/auth/google`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
