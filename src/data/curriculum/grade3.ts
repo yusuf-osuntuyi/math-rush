@@ -1,408 +1,617 @@
-import { GradeCurriculum, CurriculumNode, DetourNode } from './types';
+import {
+  GradeCurriculum,
+  CurriculumNode,
+  DetourNode,
+  GeneratedProblem,
+  VisualModelType,
+  VisualPayload,
+} from './types';
 import { randInt, pickRandom, buildNumericChoices, uid } from './generators';
 
-const distributiveDetour: DetourNode = {
-  id: 'g3-detour-distributive',
-  misconceptionId: 'distributive-forgot-second-part',
-  title: 'Detour: Add BOTH Partial Products',
-  misconceptionLabel: 'Multiplied only the 5-chunk or added factors instead of partial products',
-  description: 'Split the array into a friendly 5-row chunk and the leftover rows, then add both products.',
-  standardCode: '3.OA.5',
-  generateProblem: () => {
-    const b = randInt(6, 9);
-    const extra = randInt(1, 3);
-    const a = 5 + extra;
-    const p1 = 5 * b;
-    const p2 = extra * b;
-    const ans = p1 + p2;
-    return {
-      id: uid('prob'),
-      standardCode: '3.OA.5',
-      prompt: `Split ${a} × ${b} into (5 × ${b}) + (${extra} × ${b}). Add ${p1} + ${p2}!`,
-      expression: `${p1} + ${p2} = ?`,
-      answer: String(ans),
-      choices: buildNumericChoices(ans, [p1, p2, a + b], 10),
-      inputMode: 'number',
-      visualModel: 'array-grid',
-      alternateVisuals: ['array-grid', 'number-bond'],
-      visualData: { rows: a, cols: b },
-      nextStepPrompt: `Combine the 5-chunk (${p1}) and the ${extra}-chunk (${p2}).`,
-      hint: `${p1} + ${p2} = ${ans}.`,
-      strategies: {
-        SPLIT: { label: '5-Split', explanation: `${a} = 5 + ${extra}.`, transformedExpression: `(5 × ${b}) + (${extra} × ${b})` },
-        MAKE_10: { label: 'Friendly 5s', explanation: `5 × ${b} = ${p1} is a friendly anchor.`, transformedExpression: `${p1} + ${p2} = ${ans}` },
-        FRIENDLY_CHUNKS: { label: 'Partial Products', explanation: `Add both parts: ${ans}.`, transformedExpression: `${ans}` },
-      },
-    };
-  },
-};
+interface ProblemSpec {
+  standardCode: string;
+  prompt: string;
+  expression: string;
+  answer: number;
+  distractors: number[];
+  minChoice?: number;
+  visualModel: VisualModelType;
+  alternateVisuals?: VisualModelType[];
+  visualData: VisualPayload;
+  nextStepPrompt: string;
+  hint: string;
+  splitExpr?: string;
+  splitExp?: string;
+  make10Expr?: string;
+  make10Exp?: string;
+  chunksExpr?: string;
+  chunksExp?: string;
+  diagnoseMisconception?: (wrongAnswer: string) => string | null;
+}
 
-const fractionCompareDetour: DetourNode = {
-  id: 'g3-detour-frac-compare',
-  misconceptionId: 'bigger-denominator-bigger-fraction',
-  title: 'Detour: More Cuts = Smaller Pieces',
-  misconceptionLabel: 'Assumed a larger denominator means a larger fraction',
-  description: 'Compare visual fraction bars to see that splitting a whole into more pieces makes each piece smaller.',
-  standardCode: '3.NF.3d',
-  generateProblem: () => {
-    const d1 = pickRandom([2, 3]);
-    const d2 = pickRandom([6, 8]);
-    return {
-      id: uid('prob'),
-      standardCode: '3.NF.3d',
-      prompt: `Which piece is LARGER: 1/${d1} or 1/${d2}? (Remember: more cuts = smaller pieces!)`,
-      expression: `1/${d1}  [ ? ]  1/${d2}`,
-      answer: '>',
-      choices: ['>', '<', '='],
-      inputMode: 'comparison',
-      visualModel: 'fraction-bar',
-      alternateVisuals: ['fraction-bar'],
-      visualData: { numerator: 1, denominator: d1, shape: 'rectangle' },
-      nextStepPrompt: `1/${d1} has only ${d1} large shares; 1/${d2} has ${d2} tiny shares.`,
-      hint: `1/${d1} > 1/${d2}.`,
-      strategies: {
-        SPLIT: { label: 'Compare Cuts', explanation: `${d1} cuts vs ${d2} cuts.`, transformedExpression: `1/${d1} > 1/${d2}` },
-        MAKE_10: { label: 'Same Whole', explanation: 'Both bars are the exact same whole.', transformedExpression: `>` },
-        FRIENDLY_CHUNKS: { label: 'Share Size', explanation: 'Fewer shares = bigger share.', transformedExpression: `>` },
+function makeProblem(spec: ProblemSpec): GeneratedProblem {
+  return {
+    id: uid('prob'),
+    standardCode: spec.standardCode,
+    prompt: spec.prompt,
+    expression: spec.expression,
+    answer: String(spec.answer),
+    choices: buildNumericChoices(spec.answer, spec.distractors, spec.minChoice ?? 0),
+    inputMode: 'choice',
+    visualModel: spec.visualModel,
+    alternateVisuals: spec.alternateVisuals ?? [spec.visualModel],
+    visualData: spec.visualData,
+    nextStepPrompt: spec.nextStepPrompt,
+    hint: spec.hint,
+    strategies: {
+      SPLIT: {
+        label: 'Split Parts',
+        explanation: spec.splitExp ?? 'Break the problem into smaller, easier parts.',
+        transformedExpression: spec.splitExpr ?? spec.expression,
       },
-    };
-  },
-};
-
-const perimeterAreaDetour: DetourNode = {
-  id: 'g3-detour-perim-area',
-  misconceptionId: 'confused-perimeter-and-area',
-  title: 'Detour: Inside Squares (Area) vs. Outside Rim (Perimeter)',
-  misconceptionLabel: 'Confused area (L × W) with perimeter (add all 4 sides)',
-  description: 'Distinguish covering the inside with unit squares (Area) from walking around the border (Perimeter).',
-  standardCode: '3.MD.8',
-  generateProblem: () => {
-    const l = randInt(4, 6);
-    const w = randInt(2, 4);
-    const perim = 2 * (l + w);
-    return {
-      id: uid('prob'),
-      standardCode: '3.MD.8',
-      prompt: `Find the PERIMETER (all 4 outside sides) of a ${l} × ${w} rectangle: ${l} + ${w} + ${l} + ${w}`,
-      expression: `Perimeter = ${l} + ${w} + ${l} + ${w} = ?`,
-      answer: String(perim),
-      choices: buildNumericChoices(perim, [l * w, l + w, perim + 2], 4),
-      inputMode: 'number',
-      visualModel: 'array-grid',
-      alternateVisuals: ['array-grid'],
-      visualData: { rows: w, cols: l },
-      nextStepPrompt: `Add opposite sides: (${l} + ${l}) + (${w} + ${w}).`,
-      hint: `Perimeter = ${2 * l} + ${2 * w} = ${perim}. (Area would be ${l * w}.)`,
-      strategies: {
-        SPLIT: { label: '4 Sides', explanation: `Two lengths (${l}+${l}) + two widths (${w}+${w}).`, transformedExpression: `${2 * l} + ${2 * w}` },
-        MAKE_10: { label: 'Half-Perim × 2', explanation: `(${l} + ${w}) × 2 = ${perim}.`, transformedExpression: `${perim}` },
-        FRIENDLY_CHUNKS: { label: 'Walk the Rim', explanation: `Total border = ${perim}.`, transformedExpression: `${perim}` },
+      MAKE_10: {
+        label: 'Anchor to 10 / 100',
+        explanation: spec.make10Exp ?? 'Use friendly tens or hundreds as landmarks.',
+        transformedExpression: spec.make10Expr ?? spec.expression,
       },
-    };
-  },
-};
+      FRIENDLY_CHUNKS: {
+        label: 'Friendly Chunks',
+        explanation: spec.chunksExp ?? 'Step through using familiar facts.',
+        transformedExpression: spec.chunksExpr ?? `${spec.answer}`,
+      },
+    },
+    diagnoseMisconception: spec.diagnoseMisconception,
+  };
+}
 
-const g3OaNodes: CurriculumNode[] = [
+function makeDetour(
+  id: string,
+  misconceptionId: string,
+  title: string,
+  misconceptionLabel: string,
+  description: string,
+  standardCode: string,
+  fn: () => Omit<ProblemSpec, 'standardCode'>
+): DetourNode {
+  return {
+    id,
+    misconceptionId,
+    title,
+    misconceptionLabel,
+    description,
+    standardCode,
+    generateProblem: () => makeProblem({ standardCode, ...fn() }),
+  };
+}
+
+// =============================================================================
+// 3.OA — Operations & Algebraic Thinking (6 nodes)
+// =============================================================================
+const oaNodes: CurriculumNode[] = [
   {
-    id: 'g3-oa-1',
-    title: 'Equal Groups & Arrays',
+    id: '3.oa.1-equal-groups',
+    title: 'Equal Groups & Multiplication',
     shortLabel: 'Equal Groups',
-    standardCode: '3.OA.1 / 3.OA.3',
-    description: 'Interpret products as total objects in equal groups or rectangular arrays.',
-    tutorTip: 'Connect "groups of" directly to rows × columns.',
+    standardCode: '3.OA.A.1',
+    description: 'Interpret products of whole numbers as total objects in equal groups.',
+    tutorTip: 'Multiplication means equal groups: rows × columns or groups × size.',
+    detours: [
+      makeDetour(
+        '3.oa.1-detour-add',
+        'added-instead-of-multiplied',
+        'Detour: Equal Groups vs. Adding',
+        'Added the two numbers instead of multiplying groups',
+        'See why 3 groups of 4 is 4 + 4 + 4 = 12, not 3 + 4 = 7.',
+        '3.OA.A.1',
+        () => {
+          const g = randInt(2, 5);
+          const s = randInt(3, 6);
+          const ans = g * s;
+          return {
+            prompt: `${g} bags each hold ${s} apples. How many apples in all?`,
+            expression: `${g} × ${s} = ?`,
+            answer: ans,
+            distractors: [g + s, ans - s, ans + s],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: g, cols: s },
+            nextStepPrompt: `Skip-count by ${s} a total of ${g} times.`,
+            hint: `Add ${s} a total of ${g} times: ${Array(g).fill(s).join(' + ')}.`,
+            chunksExpr: `${Array(g).fill(s).join(' + ')} = ${ans}`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const groups = randInt(3, 7);
-      const size = randInt(4, 8);
+      const groups = randInt(3, 8);
+      const size = randInt(3, 9);
       const ans = groups * size;
-      return {
-        id: uid('prob'),
-        standardCode: '3.OA.1',
-        prompt: `${groups} crates each hold ${size} power cells. How many power cells total?`,
+      const splitA = Math.floor(groups / 2);
+      const splitB = groups - splitA;
+      return makeProblem({
+        standardCode: '3.OA.A.1',
+        prompt: `${groups} equal groups of ${size} objects. How many in all?`,
         expression: `${groups} × ${size} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [groups + size, ans - size, ans + size], 4),
-        inputMode: 'number',
+        answer: ans,
+        distractors: [groups + size, ans - size, ans + size],
+        minChoice: 1,
         visualModel: 'array-grid',
-        alternateVisuals: ['array-grid', 'number-line'],
+        alternateVisuals: ['array-grid', 'tape-diagram'],
         visualData: { rows: groups, cols: size },
-        nextStepPrompt: `Multiply ${groups} groups of ${size}.`,
-        hint: `${groups} × ${size} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Split Groups', explanation: `Break ${groups} into smaller groups.`, transformedExpression: `${groups} × ${size}` },
-          MAKE_10: { label: '10-Anchor', explanation: size === 5 ? `Pairs of 5 make 10!` : `Compare to 10 × ${size}.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: `Skip by ${size}s`, explanation: Array.from({ length: groups }, (_, i) => (i + 1) * size).join(', '), transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: (w) => (Number(w) === groups + size ? 'added-factors-instead-of-multiplying' : 'distributive-forgot-second-part'),
-      };
+        nextStepPrompt: `Multiply ${groups} rows by ${size} in each row.`,
+        hint: `Skip-count by ${size} exactly ${groups} times.`,
+        splitExpr: `(${splitA} × ${size}) + (${splitB} × ${size})`,
+        splitExp: `Split ${groups} groups into ${splitA} and ${splitB} groups.`,
+        chunksExpr: `${splitA * size} + ${splitB * size} = ${ans}`,
+        diagnoseMisconception: () => 'added-instead-of-multiplied',
+      });
     },
-    detours: [distributiveDetour],
   },
   {
-    id: 'g3-oa-2',
-    title: 'Distributive Breakdown (7 × 8)',
-    shortLabel: 'Distributive',
-    standardCode: '3.OA.5',
-    description: 'Break hard multiplication facts into friendly 5s and 2s (e.g., 7 × 8 = (5 × 8) + (2 × 8)).',
-    tutorTip: 'Greg Tang core strategy: Every factor 6, 7, 8, 9 can split into 5 + something!',
+    id: '3.oa.2-equal-sharing',
+    title: 'Equal Sharing & Division',
+    shortLabel: 'Equal Sharing',
+    standardCode: '3.OA.A.2',
+    description: 'Interpret whole-number quotients as equal shares or number of groups.',
+    tutorTip: 'Flip division into multiplication: total ÷ groups means groups × ? = total.',
+    detours: [
+      makeDetour(
+        '3.oa.2-detour-mult',
+        'multiplied-instead-of-divided',
+        'Detour: Share Fairly, Not Multiply',
+        'Multiplied or subtracted instead of dividing equally',
+        'Use a tape diagram to split the total into equal shares.',
+        '3.OA.A.2',
+        () => {
+          const groups = randInt(3, 6);
+          const each = randInt(2, 6);
+          const total = groups * each;
+          return {
+            prompt: `Share ${total} stickers equally among ${groups} friends. How many does each get?`,
+            expression: `${total} ÷ ${groups} = ?`,
+            answer: each,
+            distractors: [total - groups, each + 1, Math.max(1, each - 1)],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: groups, cols: each },
+            nextStepPrompt: `Think: ${groups} × ? = ${total}.`,
+            hint: `${groups} × ${each} = ${total}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const a = pickRandom([6, 7, 8, 9]);
-      const b = pickRandom([6, 7, 8, 9]);
-      const extra = a - 5;
-      const ans = a * b;
-      return {
-        id: uid('prob'),
-        standardCode: '3.OA.5',
-        prompt: `Use the Distributive Property! Split ${a} into 5 + ${extra} to solve ${a} × ${b}.`,
-        expression: `${a} × ${b} = (5 × ${b}) + (${extra} × ${b})`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [5 * b, a + b, ans - b], 10),
-        inputMode: 'number',
+      const groups = randInt(3, 9);
+      const each = randInt(3, 9);
+      const total = groups * each;
+      return makeProblem({
+        standardCode: '3.OA.A.2',
+        prompt: `${total} items shared into ${groups} equal groups. How many per group?`,
+        expression: `${total} ÷ ${groups} = ?`,
+        answer: each,
+        distractors: [total - groups, each + 2, Math.max(1, each - 1)],
+        minChoice: 1,
         visualModel: 'array-grid',
-        alternateVisuals: ['array-grid', 'number-bond'],
-        visualData: { rows: a, cols: b },
-        nextStepPrompt: `5 × ${b} = ${5 * b}, and ${extra} × ${b} = ${extra * b}. Add them!`,
-        hint: `${5 * b} + ${extra * b} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: `Split ${a} → 5 + ${extra}`, explanation: `Break into 5 rows + ${extra} rows.`, transformedExpression: `(5 × ${b}) + (${extra} × ${b})` },
-          MAKE_10: { label: '10-Anchor', explanation: a === 9 ? `(10 × ${b}) - ${b} = ${10 * b - b}` : `${5 * b} + ${extra * b}`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Add Partial Products', explanation: `${5 * b} + ${extra * b} = ${ans}.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'distributive-forgot-second-part',
-      };
+        alternateVisuals: ['array-grid', 'tape-diagram'],
+        visualData: { rows: groups, cols: each },
+        nextStepPrompt: `Ask: ${groups} times what number makes ${total}?`,
+        hint: `Since ${groups} × ${each} = ${total}, ${total} ÷ ${groups} = ${each}.`,
+        chunksExpr: `${groups} × ? = ${total}`,
+        diagnoseMisconception: () => 'multiplied-instead-of-divided',
+      });
     },
-    detours: [distributiveDetour],
   },
   {
-    id: 'g3-oa-3',
-    title: 'Division as Unknown Factor',
-    shortLabel: 'Div = ? × b',
-    standardCode: '3.OA.2 / 3.OA.6',
-    description: 'Solve division (e.g., 32 ÷ 8) by finding the unknown factor (? × 8 = 32).',
-    tutorTip: 'Think: "8 times WHAT makes 32?"',
+    id: '3.oa.3-word-problems',
+    title: 'Multiplication & Division Stories',
+    shortLabel: 'Story Problems',
+    standardCode: '3.OA.A.3',
+    description: 'Solve word problems within 100 using arrays and equal-group equations.',
+    tutorTip: 'Check whether you are finding the total (×) or the size/number of groups (÷).',
+    detours: [
+      makeDetour(
+        '3.oa.3-detour-tape',
+        'wrong-operation-choice',
+        'Detour: Total Known vs. Total Unknown',
+        'Chose the wrong operation for the story structure',
+        'Identify whether the whole tape is known (divide) or unknown (multiply).',
+        '3.OA.A.3',
+        () => {
+          const rows = randInt(3, 6);
+          const perRow = randInt(4, 8);
+          const total = rows * perRow;
+          return {
+            prompt: `${total} chairs are arranged in ${rows} equal rows. How many chairs per row?`,
+            expression: `${total} ÷ ${rows} = ?`,
+            answer: perRow,
+            distractors: [total - rows, perRow + 2, Math.max(1, perRow - 2)],
+            minChoice: 1,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: `Total ${total}`, parts: rows, partValue: '?' } },
+            nextStepPrompt: `Total ${total} is known, so divide by ${rows} rows.`,
+            hint: `${total} ÷ ${rows} = ${perRow}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const divisor = randInt(4, 9);
-      const quotient = randInt(3, 9);
-      const dividend = divisor * quotient;
-      return {
-        id: uid('prob'),
-        standardCode: '3.OA.6',
-        prompt: `Think multiplication! Find the missing factor: ${dividend} ÷ ${divisor} = ?`,
-        expression: `${dividend} ÷ ${divisor} = ?  (? × ${divisor} = ${dividend})`,
-        answer: String(quotient),
-        choices: buildNumericChoices(quotient, [dividend - divisor, quotient + 1, quotient - 1], 1),
-        inputMode: 'number',
-        visualModel: 'number-bond',
-        alternateVisuals: ['number-bond', 'array-grid'],
-        visualData: { whole: dividend, partA: divisor, partB: quotient },
-        nextStepPrompt: `How many groups of ${divisor} make ${dividend}?`,
-        hint: `${quotient} × ${divisor} = ${dividend}.`,
-        strategies: {
-          SPLIT: { label: 'Unknown Factor', explanation: `? × ${divisor} = ${dividend}.`, transformedExpression: `? × ${divisor} = ${dividend}` },
-          MAKE_10: { label: '5-Benchmark', explanation: `Check 5 × ${divisor} = ${5 * divisor}.`, transformedExpression: `${quotient}` },
-          FRIENDLY_CHUNKS: { label: `Skip by ${divisor}`, explanation: `Count groups up to ${dividend}.`, transformedExpression: `${quotient}` },
-        },
-        diagnoseMisconception: () => 'distributive-forgot-second-part',
-      };
-    },
-    detours: [distributiveDetour],
-  },
-  {
-    id: 'g3-oa-4',
-    title: 'Fluently Multiply & Divide ≤100',
-    shortLabel: 'Fluency ≤100',
-    standardCode: '3.OA.7',
-    description: 'Fluently multiply and divide within 100 using fact families and properties.',
-    tutorTip: 'Use 9 = 10 - 1 or doubles (4× = double-double) for instant mental math.',
-    generateProblem: () => {
-      const a = pickRandom([4, 6, 7, 8, 9]);
+      const a = randInt(4, 9);
       const b = randInt(4, 9);
-      const ans = a * b;
-      return {
-        id: uid('prob'),
-        standardCode: '3.OA.7',
-        prompt: `Mental Fluency! Compute ${a} × ${b} using friendly chunks.`,
-        expression: `${a} × ${b} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [ans - b, ans + b, a + b], 4),
-        inputMode: 'number',
-        visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
-        visualData: { rows: a, cols: b },
-        nextStepPrompt: a === 9 ? `Try (10 × ${b}) - ${b}!` : `Split ${a} into friendly parts.`,
-        hint: `${a} × ${b} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Split Factor', explanation: `${a} = ${Math.floor(a / 2)} + ${Math.ceil(a / 2)}.`, transformedExpression: `${ans}` },
-          MAKE_10: { label: '10-Anchor', explanation: a === 9 ? `10×${b} - ${b} = ${ans}` : `5×${b} + ${a - 5}×${b}`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Doubles', explanation: a === 4 ? `Double ${b} twice!` : `Use known facts.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'distributive-forgot-second-part',
-      };
+      const total = a * b;
+      const isMult = randInt(0, 1) === 0;
+      if (isMult) {
+        return makeProblem({
+          standardCode: '3.OA.A.3',
+          prompt: `A garden has ${a} rows with ${b} tomato plants in each row. How many plants in all?`,
+          expression: `${a} × ${b} = ?`,
+          answer: total,
+          distractors: [a + b, total - b, total + a],
+          minChoice: 1,
+          visualModel: 'tape-diagram',
+          visualData: { tapeA: { label: 'Plants', parts: a, partValue: String(b) } },
+          nextStepPrompt: `Multiply ${a} rows × ${b} plants.`,
+          hint: `${a} equal groups of ${b} is ${a} × ${b}.`,
+          diagnoseMisconception: () => 'wrong-operation-choice',
+        });
+      }
+      return makeProblem({
+        standardCode: '3.OA.A.3',
+        prompt: `${total} books are packed equally into ${a} boxes. How many books are in each box?`,
+        expression: `${total} ÷ ${a} = ?`,
+        answer: b,
+        distractors: [total - a, b + 1, Math.max(1, b - 1)],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: `${total} books`, parts: a, partValue: '?' } },
+        nextStepPrompt: `Split ${total} into ${a} equal boxes.`,
+        hint: `${total} ÷ ${a} = ${b}.`,
+        diagnoseMisconception: () => 'wrong-operation-choice',
+      });
     },
-    detours: [distributiveDetour],
   },
   {
-    id: 'g3-oa-5',
-    title: 'Unknown in × or ÷ Equations',
+    id: '3.oa.4-unknown-factor',
+    title: 'Unknown Number in Equations',
     shortLabel: 'Missing Factor',
-    standardCode: '3.OA.4',
-    description: 'Determine the unknown whole number in equations like 8 × ? = 48 or 5 = [] ÷ 3.',
-    tutorTip: 'Check whether the missing number is the TOTAL (product/dividend) or a FACTOR.',
+    standardCode: '3.OA.A.4',
+    description: 'Determine the unknown whole number in multiplication or division equations.',
+    tutorTip: 'Use the inverse fact family to isolate the unknown.',
+    detours: [
+      makeDetour(
+        '3.oa.4-detour-fact-family',
+        'inverse-confusion',
+        'Detour: Fact Family Balance',
+        'Confused multiplication and division fact families',
+        'Rewrite the unknown equation using its related multiplication fact.',
+        '3.OA.A.4',
+        () => {
+          const f1 = randInt(3, 8);
+          const f2 = randInt(3, 8);
+          const prod = f1 * f2;
+          return {
+            prompt: `? × ${f2} = ${prod}. What is the missing factor?`,
+            expression: `? × ${f2} = ${prod}`,
+            answer: f1,
+            distractors: [prod - f2, f1 + 1, Math.max(1, f1 - 1)],
+            minChoice: 1,
+            visualModel: 'balance-scale',
+            visualData: { a: f2, target: prod },
+            nextStepPrompt: `Divide ${prod} by ${f2}.`,
+            hint: `${prod} ÷ ${f2} = ${f1}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const f1 = randInt(4, 9);
-      const f2 = randInt(3, 8);
-      const prod = f1 * f2;
-      return {
-        id: uid('prob'),
-        standardCode: '3.OA.4',
-        prompt: `Find the unknown number that makes the equation true:`,
-        expression: `${f1} × ? = ${prod}`,
-        answer: String(f2),
-        choices: buildNumericChoices(f2, [prod - f1, f2 + 1, f2 - 1], 1),
-        inputMode: 'number',
+      const a = randInt(3, 9);
+      const b = randInt(3, 9);
+      const prod = a * b;
+      const askDiv = randInt(0, 1) === 0;
+      if (askDiv) {
+        return makeProblem({
+          standardCode: '3.OA.A.4',
+          prompt: `Find the missing starting number: ? ÷ ${a} = ${b}`,
+          expression: `? ÷ ${a} = ${b}`,
+          answer: prod,
+          distractors: [a + b, prod - a, prod + b],
+          minChoice: 1,
+          visualModel: 'balance-scale',
+          visualData: { a, b, target: prod },
+          nextStepPrompt: `Multiply ${a} × ${b} to undo dividing by ${a}.`,
+          hint: `${a} × ${b} = ${prod}.`,
+          diagnoseMisconception: () => 'inverse-confusion',
+        });
+      }
+      return makeProblem({
+        standardCode: '3.OA.A.4',
+        prompt: `Find the missing factor: ${a} × ? = ${prod}`,
+        expression: `${a} × ? = ${prod}`,
+        answer: b,
+        distractors: [prod - a, b + 2, Math.max(1, b - 1)],
+        minChoice: 1,
         visualModel: 'balance-scale',
-        alternateVisuals: ['balance-scale', 'number-bond'],
-        visualData: { comparisonItems: { leftLabel: `${f1} × ?`, leftVal: prod, rightLabel: String(prod), rightVal: prod } },
-        nextStepPrompt: `Divide ${prod} by ${f1}.`,
-        hint: `${f1} × ${f2} = ${prod}.`,
-        strategies: {
-          SPLIT: { label: 'Inverse ÷', explanation: `${prod} ÷ ${f1} = ?`, transformedExpression: `${prod} ÷ ${f1}` },
-          MAKE_10: { label: '5-Check', explanation: `Compare ${prod} to ${f1} × 5 = ${f1 * 5}.`, transformedExpression: `${f2}` },
-          FRIENDLY_CHUNKS: { label: 'Fact Family', explanation: `${f1}, ${f2}, ${prod}.`, transformedExpression: `${f2}` },
-        },
-        diagnoseMisconception: () => 'distributive-forgot-second-part',
-      };
+        visualData: { a, target: prod },
+        nextStepPrompt: `Think: ${a} times what equals ${prod}?`,
+        hint: `${prod} ÷ ${a} = ${b}.`,
+        diagnoseMisconception: () => 'inverse-confusion',
+      });
     },
-    detours: [distributiveDetour],
   },
   {
-    id: 'g3-oa-6',
-    title: '2-Step Word Problems (4 Ops)',
-    shortLabel: '2-Step 4 Ops',
-    standardCode: '3.OA.8 / 3.OA.9',
-    description: 'Solve two-step word problems using the four operations and assess reasonableness.',
-    tutorTip: 'Multiply/divide groups first, then add or subtract the extra!',
+    id: '3.oa.5-properties',
+    title: 'Distributive & Commutative Properties',
+    shortLabel: 'Properties',
+    standardCode: '3.OA.B.5',
+    description: 'Apply commutative, associative, and distributive properties to multiply.',
+    tutorTip: 'Break a hard factor like 7 or 8 into 5 + 2 or 5 + 3, multiply both, and add!',
+    detours: [
+      makeDetour(
+        '3.oa.5-detour-distrib',
+        'forgot-second-partial-product',
+        'Detour: Multiply Both Parts',
+        'Forgot to multiply the second split part by the outer factor',
+        'Ensure both parts of the split rectangle are multiplied.',
+        '3.OA.B.5',
+        () => {
+          const a = randInt(4, 8);
+          const b = 7;
+          const ans = a * b;
+          return {
+            prompt: `Break 7 into 5 + 2 to find ${a} × 7 = (${a} × 5) + (${a} × 2).`,
+            expression: `(${a} × 5) + (${a} × 2) = ?`,
+            answer: ans,
+            distractors: [a * 5 + 2, a * 5, ans + a],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: a, cols: b },
+            nextStepPrompt: `Multiply ${a}×5 AND ${a}×2, then add.`,
+            hint: `${a * 5} + ${a * 2} = ${ans}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const a = randInt(4, 9);
+      const b = pickRandom([6, 7, 8, 9]);
+      const p1 = 5;
+      const p2 = b - 5;
+      const ans = a * b;
+      return makeProblem({
+        standardCode: '3.OA.B.5',
+        prompt: `Use the distributive property: ${a} × ${b} = (${a} × ${p1}) + (${a} × ${p2})`,
+        expression: `(${a} × ${p1}) + (${a} × ${p2}) = ?`,
+        answer: ans,
+        distractors: [a * p1 + p2, ans - a, ans + p1],
+        minChoice: 1,
+        visualModel: 'array-grid',
+        visualData: { rows: a, cols: b },
+        nextStepPrompt: `Add (${a * p1}) + (${a * p2}).`,
+        hint: `${a} × ${p1} = ${a * p1} and ${a} × ${p2} = ${a * p2}. Sum = ${ans}.`,
+        splitExpr: `${a * p1} + ${a * p2}`,
+        diagnoseMisconception: () => 'forgot-second-partial-product',
+      });
+    },
+  },
+  {
+    id: '3.oa.8-two-step',
+    title: 'Two-Step Word Problems & Patterns',
+    shortLabel: 'Two-Step',
+    standardCode: '3.OA.D.8',
+    description: 'Solve two-step word problems using the four operations.',
+    tutorTip: 'Find the intermediate total first, then do the second operation.',
+    detours: [
+      makeDetour(
+        '3.oa.8-detour-one-step',
+        'stopped-after-first-step',
+        'Detour: Complete Both Steps',
+        'Stopped after the first operation without finishing step 2',
+        'Keep going after the first multiplication to finish the story.',
+        '3.OA.D.8',
+        () => {
+          const packs = randInt(3, 5);
+          const perPack = randInt(4, 6);
+          const extra = randInt(3, 8);
+          const ans = packs * perPack + extra;
+          return {
+            prompt: `Mia buys ${packs} packs of ${perPack} markers and gets ${extra} loose markers. Total markers?`,
+            expression: `(${packs} × ${perPack}) + ${extra} = ?`,
+            answer: ans,
+            distractors: [packs * perPack, packs + perPack + extra, ans - 2],
+            minChoice: 1,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: 'Packs', parts: packs, partValue: String(perPack) }, tapeB: { label: 'Extra', parts: 1, partValue: String(extra) } },
+            nextStepPrompt: `Multiply ${packs}×${perPack}, then add ${extra}.`,
+            hint: `${packs * perPack} + ${extra} = ${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
       const packs = randInt(3, 6);
       const perPack = randInt(4, 8);
-      const bonus = randInt(3, 9);
-      const ans = packs * perPack + bonus;
-      return {
-        id: uid('prob'),
-        standardCode: '3.OA.8',
-        prompt: `You buy ${packs} packs of ${perPack} cards, plus ${bonus} single cards. How many cards total?`,
-        expression: `(${packs} × ${perPack}) + ${bonus} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [packs * perPack, packs + perPack + bonus, ans - bonus], 5),
-        inputMode: 'number',
-        visualModel: 'number-line',
-        alternateVisuals: ['number-line', 'array-grid'],
-        visualData: { min: 0, max: ans + 5, start: 0, jumps: [packs * perPack, bonus] },
-        nextStepPrompt: `Step 1: ${packs} × ${perPack} = ${packs * perPack}. Step 2: Add ${bonus}.`,
-        hint: `${packs * perPack} + ${bonus} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Two Steps', explanation: `First ×, then +.`, transformedExpression: `${packs * perPack} + ${bonus}` },
-          MAKE_10: { label: 'Estimate Check', explanation: `Roughly ${packs * perPack} + ${bonus}.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Equal + Extra', explanation: `${packs} groups of ${perPack}, then +${bonus}.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'distributive-forgot-second-part',
-      };
+      const gaveAway = randInt(3, 9);
+      const totalStart = packs * perPack;
+      const ans = totalStart - gaveAway;
+      return makeProblem({
+        standardCode: '3.OA.D.8',
+        prompt: `Noah has ${packs} boxes of ${perPack} crayons. He gives ${gaveAway} crayons away. How many are left?`,
+        expression: `(${packs} × ${perPack}) − ${gaveAway} = ?`,
+        answer: ans,
+        distractors: [totalStart, totalStart + gaveAway, ans - perPack],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: 'Boxes', parts: packs, partValue: String(perPack) } },
+        nextStepPrompt: `First find ${packs} × ${perPack} = ${totalStart}, then subtract ${gaveAway}.`,
+        hint: `${totalStart} − ${gaveAway} = ${ans}.`,
+        diagnoseMisconception: () => 'stopped-after-first-step',
+      });
     },
-    detours: [distributiveDetour],
   },
 ];
 
-const g3NbtNodes: CurriculumNode[] = [
+// =============================================================================
+// 3.NBT — Number & Operations in Base Ten (6 nodes)
+// =============================================================================
+const nbtNodes: CurriculumNode[] = [
   {
-    id: 'g3-nbt-1',
+    id: '3.nbt.1-round-10',
     title: 'Round to Nearest 10',
-    shortLabel: 'Round 10',
-    standardCode: '3.NBT.1',
-    description: 'Use place value and a number line to round whole numbers to the nearest 10.',
-    tutorTip: 'Find the two benchmark tens on either side, then check the midpoint (5)!',
+    shortLabel: 'Round to 10',
+    standardCode: '3.NBT.A.1',
+    description: 'Use place value understanding to round whole numbers to the nearest 10.',
+    tutorTip: 'Check the ones digit: 5 or higher rounds up; 4 or lower rounds down.',
+    detours: [
+      makeDetour(
+        '3.nbt.1-detour-10',
+        'rounded-wrong-direction-10',
+        'Detour: Midpoint 5 Rounds Up',
+        'Rounded to the wrong ten',
+        'Use the number line midpoint to decide which ten is closer.',
+        '3.NBT.A.1',
+        () => {
+          const tens = randInt(2, 8) * 10;
+          const ones = pickRandom([3, 5, 7]);
+          const n = tens + ones;
+          const ans = ones >= 5 ? tens + 10 : tens;
+          const other = ones >= 5 ? tens : tens + 10;
+          return {
+            prompt: `Round ${n} to the nearest 10.`,
+            expression: `round₁₀(${n}) = ?`,
+            answer: ans,
+            distractors: [other, tens - 10, tens + 20],
+            visualModel: 'number-line',
+            visualData: { min: tens, max: tens + 10, start: n, target: ans },
+            nextStepPrompt: `Look at ones digit ${ones}.`,
+            hint: `5 or more rounds up to ${tens + 10}; 4 or less rounds down to ${tens}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const tens = randInt(12, 68);
+      const base = randInt(12, 88) * 10;
       const ones = randInt(1, 9);
-      const n = tens * 10 + ones;
-      const ans = ones >= 5 ? (tens + 1) * 10 : tens * 10;
-      return {
-        id: uid('prob'),
-        standardCode: '3.NBT.1',
-        prompt: `Round ${n} to the nearest 10! Which benchmark ten is closer?`,
-        expression: `Round(${n}) → nearest 10`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [ones >= 5 ? tens * 10 : (tens + 1) * 10, Math.round(n / 100) * 100, n], 10),
-        inputMode: 'choice',
+      const n = base + ones;
+      const ans = ones >= 5 ? base + 10 : base;
+      const wrong = ones >= 5 ? base : base + 10;
+      return makeProblem({
+        standardCode: '3.NBT.A.1',
+        prompt: `Round ${n} to the nearest 10.`,
+        expression: `round₁₀(${n}) = ?`,
+        answer: ans,
+        distractors: [wrong, ans + 10, Math.max(0, ans - 10)],
         visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: tens * 10, max: (tens + 1) * 10, start: n, jumps: [ans - n] },
-        nextStepPrompt: `Look at the ones digit (${ones}). Is it 5 or more?`,
-        hint: `${n} is between ${tens * 10} and ${(tens + 1) * 10}. Since ones = ${ones}, it rounds to ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Two Benchmarks', explanation: `Between ${tens * 10} and ${(tens + 1) * 10}.`, transformedExpression: `${ans}` },
-          MAKE_10: { label: 'Midpoint 5', explanation: `${ones} ${ones >= 5 ? '≥' : '<'} 5.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Distance Check', explanation: `${Math.abs(ans - n)} away from ${ans}.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'rounding-direction-error',
-      };
+        visualData: { min: base, max: base + 10, start: n, target: ans },
+        nextStepPrompt: `Compare ${n} to the midpoint ${base + 5}.`,
+        hint: `Ones digit is ${ones}, so ${n} rounds to ${ans}.`,
+        diagnoseMisconception: () => 'rounded-wrong-direction-10',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g3-nbt-2',
+    id: '3.nbt.1-round-100',
     title: 'Round to Nearest 100',
-    shortLabel: 'Round 100',
-    standardCode: '3.NBT.1',
-    description: 'Round 3-digit numbers to the nearest 100 using midpoint 50.',
-    tutorTip: 'Check the TENS digit (or last two digits vs 50) to decide which hundred is closer!',
+    shortLabel: 'Round to 100',
+    standardCode: '3.NBT.A.1',
+    description: 'Use place value understanding to round whole numbers to the nearest 100.',
+    tutorTip: 'Look at the tens digit (or compare to the X50 midpoint).',
+    detours: [
+      makeDetour(
+        '3.nbt.1-detour-100',
+        'rounded-to-ten-instead',
+        'Detour: Look at the Tens Place',
+        'Rounded to the nearest 10 instead of 100',
+        'Compare the number to the X50 midpoint between two hundreds.',
+        '3.NBT.A.1',
+        () => {
+          const h = randInt(2, 7) * 100;
+          const rem = pickRandom([24, 50, 78]);
+          const n = h + rem;
+          const ans = rem >= 50 ? h + 100 : h;
+          return {
+            prompt: `Round ${n} to the nearest 100.`,
+            expression: `round₁₀₀(${n}) = ?`,
+            answer: ans,
+            distractors: [rem >= 50 ? h : h + 100, Math.round(n / 10) * 10, ans + 100],
+            visualModel: 'number-line',
+            visualData: { min: h, max: h + 100, start: n, target: ans },
+            nextStepPrompt: `Compare ${n} to ${h + 50}.`,
+            hint: `50 or more rounds up to ${h + 100}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const h = randInt(2, 8);
-      const rem = randInt(12, 89);
-      const n = h * 100 + rem;
-      const ans = rem >= 50 ? (h + 1) * 100 : h * 100;
-      return {
-        id: uid('prob'),
-        standardCode: '3.NBT.1',
-        prompt: `Round ${n} to the nearest 100!`,
-        expression: `Round(${n}) → nearest 100`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [rem >= 50 ? h * 100 : (h + 1) * 100, Math.round(n / 10) * 10, n], 100),
-        inputMode: 'choice',
+      const h = randInt(1, 8) * 100;
+      const rem = randInt(11, 89);
+      const n = h + rem;
+      const ans = rem >= 50 ? h + 100 : h;
+      const wrong = rem >= 50 ? h : h + 100;
+      return makeProblem({
+        standardCode: '3.NBT.A.1',
+        prompt: `Round ${n} to the nearest 100.`,
+        expression: `round₁₀₀(${n}) = ?`,
+        answer: ans,
+        distractors: [wrong, Math.round(n / 10) * 10, ans + 100],
         visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: h * 100, max: (h + 1) * 100, start: n, jumps: [ans - n] },
-        nextStepPrompt: `Midpoint is ${h * 100 + 50}. Is ${n} above or below?`,
-        hint: `${rem} ${rem >= 50 ? '≥ 50, round UP' : '< 50, round DOWN'} → ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Hundred Bounds', explanation: `Between ${h * 100} and ${(h + 1) * 100}.`, transformedExpression: `${ans}` },
-          MAKE_10: { label: 'Midpoint 50', explanation: `Compare ${rem} to 50.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Closest 100', explanation: `${ans}`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'rounding-direction-error',
-      };
+        visualData: { min: h, max: h + 100, start: n, target: ans },
+        nextStepPrompt: `Check whether ${n} is before or at/past ${h + 50}.`,
+        hint: `${n} rounds to ${ans}.`,
+        diagnoseMisconception: () => 'rounded-to-ten-instead',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g3-nbt-3',
-    title: 'Add Within 1,000 (Place-Value Split)',
-    shortLabel: 'Add ≤1000',
-    standardCode: '3.NBT.2',
-    description: 'Fluently add within 1,000 using place-value decomposition.',
-    tutorTip: 'Add hundreds, tens, and ones separately, then recombine!',
+    id: '3.nbt.2-add-1000',
+    title: 'Fluently Add Within 1,000',
+    shortLabel: 'Add to 1,000',
+    standardCode: '3.NBT.A.2',
+    description: 'Add multi-digit numbers within 1,000 using place value strategies.',
+    tutorTip: 'Add hundreds, tens, and ones separately, or make a friendly hundred!',
+    detours: [
+      makeDetour(
+        '3.nbt.2-detour-add',
+        'forgot-regroup-hundred',
+        'Detour: Regroup 10 Tens into 1 Hundred',
+        'Forgot to carry when tens or ones exceeded 9',
+        'Watch how 10 ones = 1 ten and 10 tens = 1 hundred.',
+        '3.NBT.A.2',
+        () => {
+          const a = randInt(16, 48) * 10 + randInt(5, 9);
+          const b = randInt(15, 38) * 10 + randInt(5, 9);
+          const ans = a + b;
+          return {
+            prompt: `${a} + ${b} = ?`,
+            expression: `${a} + ${b} = ?`,
+            answer: ans,
+            distractors: [ans - 10, ans - 100, ans + 10],
+            minChoice: 1,
+            visualModel: 'base-10',
+            visualData: {
+              hundreds: Math.floor(ans / 100),
+              tens: Math.floor((ans % 100) / 10),
+              ones: ans % 10,
+            },
+            nextStepPrompt: `Regroup whenever ones or tens reach 10+.`,
+            hint: `${a} + ${b} = ${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const a = randInt(235, 568);
-      const b = randInt(125, 389);
+      const a = randInt(145, 589);
+      const b = randInt(126, 389);
       const ans = a + b;
-      return {
-        id: uid('prob'),
-        standardCode: '3.NBT.2',
-        prompt: `Add ${a} + ${b} by decomposing into hundreds, tens, and ones:`,
+      const hSum = Math.floor(a / 100) * 100 + Math.floor(b / 100) * 100;
+      const tSum = Math.floor((a % 100) / 10) * 10 + Math.floor((b % 100) / 10) * 10;
+      const oSum = (a % 10) + (b % 10);
+      return makeProblem({
+        standardCode: '3.NBT.A.2',
+        prompt: `Add ${a} + ${b}.`,
         expression: `${a} + ${b} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [ans - 10, ans + 10, ans - 100], 100),
-        inputMode: 'number',
+        answer: ans,
+        distractors: [ans - 10, ans - 100, ans + 10],
+        minChoice: 1,
         visualModel: 'base-10',
-        alternateVisuals: ['base-10', 'number-line'],
         visualData: {
           hundreds: Math.floor(a / 100),
           tens: Math.floor((a % 100) / 10),
@@ -413,570 +622,1149 @@ const g3NbtNodes: CurriculumNode[] = [
             ones: b % 10,
           },
         },
-        nextStepPrompt: 'Combine hundreds + hundreds, tens + tens, ones + ones.',
-        hint: `${a} + ${b} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'H + T + O', explanation: 'Split both numbers by place value.', transformedExpression: `${ans}` },
-          MAKE_10: { label: 'Round & Adjust', explanation: 'Jump to nearest 100 first.', transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Open Line', explanation: `Start at ${a}, jump +${b}.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'place-value-carry-error',
-      };
+        nextStepPrompt: `Add hundreds, tens, and ones, regrouping when needed.`,
+        hint: `Hundreds: ${hSum}, Tens: ${tSum}, Ones: ${oSum}. Total = ${ans}.`,
+        splitExpr: `${hSum} + ${tSum} + ${oSum}`,
+        diagnoseMisconception: () => 'forgot-regroup-hundred',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g3-nbt-4',
-    title: 'Subtract Within 1,000 (Open Line)',
-    shortLabel: 'Sub ≤1000',
-    standardCode: '3.NBT.2',
-    description: 'Subtract within 1,000 using counting up or friendly compensation.',
-    tutorTip: 'Count UP from the smaller number to the larger number on an open number line!',
+    id: '3.nbt.2-sub-1000',
+    title: 'Fluently Subtract Within 1,000',
+    shortLabel: 'Sub to 1,000',
+    standardCode: '3.NBT.A.2',
+    description: 'Subtract multi-digit numbers within 1,000 using place value and counting up.',
+    tutorTip: 'Count up from the smaller number to the larger number on a number line!',
+    detours: [
+      makeDetour(
+        '3.nbt.2-detour-sub',
+        'subtracted-smaller-from-larger',
+        'Detour: Do Not Flip Digits',
+        'Subtracted top from bottom in a column instead of regrouping',
+        'Use friendly jumps on a number line from the smaller number to the larger.',
+        '3.NBT.A.2',
+        () => {
+          const b = randInt(125, 245);
+          const diff = randInt(115, 320);
+          const a = b + diff;
+          return {
+            prompt: `${a} − ${b} = ?`,
+            expression: `${a} − ${b} = ?`,
+            answer: diff,
+            distractors: [diff + 20, Math.max(1, diff - 10), diff + 100],
+            minChoice: 1,
+            visualModel: 'number-line',
+            visualData: { min: b, max: a, start: b, target: a },
+            nextStepPrompt: `Jump up from ${b} to ${a}.`,
+            hint: `${b} + ${diff} = ${a}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const a = randInt(505, 850);
-      const b = randInt(185, 398);
-      const ans = a - b;
-      return {
-        id: uid('prob'),
-        standardCode: '3.NBT.2',
-        prompt: `Find the difference ${a} - ${b} using an open number line or compensation!`,
-        expression: `${a} - ${b} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [ans + 10, ans - 10, ans + 100], 50),
-        inputMode: 'number',
+      const b = randInt(135, 395);
+      const diff = randInt(118, 465);
+      const a = b + diff;
+      return makeProblem({
+        standardCode: '3.NBT.A.2',
+        prompt: `Subtract ${a} − ${b}.`,
+        expression: `${a} − ${b} = ?`,
+        answer: diff,
+        distractors: [diff + 10, Math.max(1, diff - 10), diff + 100],
+        minChoice: 1,
         visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: b - 10, max: a + 10, start: b, jumps: [Math.ceil(b / 100) * 100 - b, a - Math.ceil(b / 100) * 100] },
-        nextStepPrompt: `Hop from ${b} up to the next hundred, then to ${a}.`,
-        hint: `${a} - ${b} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Count Up', explanation: `From ${b} to ${a}.`, transformedExpression: `${ans}` },
-          MAKE_10: { label: 'Next 100', explanation: `Bridge through ${Math.ceil(b / 100) * 100}.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Compensate', explanation: 'Shift both numbers equally.', transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'subtraction-borrow-flip',
-      };
+        visualData: { min: b, max: a, start: b, target: a },
+        nextStepPrompt: `Count up from ${b} to ${a} in friendly chunks.`,
+        hint: `Difference is ${diff}.`,
+        diagnoseMisconception: () => 'subtracted-smaller-from-larger',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g3-nbt-5',
-    title: 'Multiply 1-Digit × Multiples of 10',
-    shortLabel: 'n × 10s',
-    standardCode: '3.NBT.3',
-    description: 'Multiply 1-digit numbers by 10–90 (e.g., 9 × 80) using place value.',
-    tutorTip: '9 × 8 tens = 72 tens = 720!',
+    id: '3.nbt.3-mult-tens',
+    title: 'Multiply by Multiples of 10',
+    shortLabel: '× Multiples of 10',
+    standardCode: '3.NBT.A.3',
+    description: 'Multiply one-digit whole numbers by multiples of 10 in the range 10–90.',
+    tutorTip: 'Multiply the basic fact, then remember the answer is in TENS (add the zero)!',
+    detours: [
+      makeDetour(
+        '3.nbt.3-detour-zero',
+        'dropped-zero-place',
+        'Detour: Keep the Tens Place',
+        'Forgot to multiply by 10 after computing the basic fact',
+        'See how 4 × 3 tens = 12 tens = 120.',
+        '3.NBT.A.3',
+        () => {
+          const d = randInt(3, 8);
+          const t = randInt(2, 6) * 10;
+          const ans = d * t;
+          return {
+            prompt: `${d} × ${t} = ?`,
+            expression: `${d} × ${t} = ?`,
+            answer: ans,
+            distractors: [ans / 10, ans * 10, d + t],
+            minChoice: 10,
+            visualModel: 'base-10',
+            visualData: { hundreds: Math.floor(ans / 100), tens: Math.floor((ans % 100) / 10), ones: 0 },
+            nextStepPrompt: `${d} × ${t / 10} tens = ?`,
+            hint: `${d} × ${t / 10} = ${ans / 10} tens = ${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const a = randInt(3, 9);
-      const tens = randInt(2, 9);
-      const b = tens * 10;
-      const ans = a * b;
-      return {
-        id: uid('prob'),
-        standardCode: '3.NBT.3',
-        prompt: `Think of ${b} as ${tens} tens! Multiply ${a} × ${b}:`,
-        expression: `${a} × ${b} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [a * tens, ans + 100, ans - 10], 20),
-        inputMode: 'number',
+      const d = randInt(3, 9);
+      const tensCount = randInt(2, 9);
+      const multTen = tensCount * 10;
+      const ans = d * multTen;
+      return makeProblem({
+        standardCode: '3.NBT.A.3',
+        prompt: `Multiply ${d} × ${multTen}.`,
+        expression: `${d} × ${multTen} = ?`,
+        answer: ans,
+        distractors: [d * tensCount, ans * 10, ans - 10],
+        minChoice: 10,
         visualModel: 'base-10',
-        alternateVisuals: ['base-10'],
         visualData: { hundreds: Math.floor(ans / 100), tens: Math.floor((ans % 100) / 10), ones: 0 },
-        nextStepPrompt: `Multiply ${a} × ${tens} = ${a * tens} tens, then × 10.`,
-        hint: `${a} × ${tens} tens = ${a * tens} tens = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Factor Out 10', explanation: `${a} × (${tens} × 10) = (${a} × ${tens}) × 10.`, transformedExpression: `${a * tens} × 10` },
-          MAKE_10: { label: 'Place Shift', explanation: 'Shift 1 place left (× 10).', transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Base Fact', explanation: `${a} × ${tens} = ${a * tens} → ${ans}.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'forgot-trailing-zero',
-      };
+        nextStepPrompt: `Compute ${d} × ${tensCount} tens.`,
+        hint: `${d} × ${tensCount} = ${d * tensCount} tens = ${ans}.`,
+        diagnoseMisconception: () => 'dropped-zero-place',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g3-nbt-6',
-    title: 'Estimate & Check Reasonableness',
-    shortLabel: 'Estimate Sum',
-    standardCode: '3.NBT.1 / 3.OA.8',
-    description: 'Use rounding to the nearest 100 to estimate sums before calculating.',
-    tutorTip: 'Rounding first catches silly calculation errors immediately.',
+    id: '3.nbt.3-multiples-word',
+    title: 'Multiples of 10 in Context',
+    shortLabel: 'Tens Stories',
+    standardCode: '3.NBT.A.3',
+    description: 'Apply multiplying by multiples of 10 to solve measurement and money word problems.',
+    tutorTip: 'Use a tape diagram showing equal groups of tens.',
+    detours: [
+      makeDetour(
+        '3.nbt.3-detour-word',
+        'added-instead-of-multiplied-tens',
+        'Detour: Groups of Tens',
+        'Added the number of boxes and items per box instead of multiplying',
+        'Represent equal boxes on a tape diagram.',
+        '3.NBT.A.3',
+        () => {
+          const packs = randInt(4, 7);
+          const perPack = pickRandom([20, 30, 40, 50]);
+          const ans = packs * perPack;
+          return {
+            prompt: `${packs} crates each hold ${perPack} oranges. How many oranges in total?`,
+            expression: `${packs} × ${perPack} = ?`,
+            answer: ans,
+            distractors: [packs + perPack, ans / 10, ans - perPack],
+            minChoice: 10,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: 'Oranges', parts: packs, partValue: String(perPack) } },
+            nextStepPrompt: `Multiply ${packs} × ${perPack / 10} tens.`,
+            hint: `${packs} × ${perPack} = ${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const a = randInt(2, 5) * 100 + randInt(10, 40);
-      const b = randInt(2, 4) * 100 + randInt(60, 89);
-      const estA = Math.floor(a / 100) * 100;
-      const estB = (Math.floor(b / 100) + 1) * 100;
-      const est = estA + estB;
-      return {
-        id: uid('prob'),
-        standardCode: '3.NBT.1',
-        prompt: `Estimate ${a} + ${b} by rounding each number to the nearest 100 first!`,
-        expression: `~${a} + ~${b} ≈ ?`,
-        answer: String(est),
-        choices: buildNumericChoices(est, [est - 100, est + 100, est - 200], 200),
-        inputMode: 'choice',
-        visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: 0, max: est + 100, start: estA, jumps: [estB] },
-        nextStepPrompt: `${a} → ${estA}, ${b} → ${estB}. Add ${estA} + ${estB}!`,
-        hint: `${estA} + ${estB} = ${est}.`,
-        strategies: {
-          SPLIT: { label: 'Round Both', explanation: `${a}≈${estA}, ${b}≈${estB}.`, transformedExpression: `${estA} + ${estB}` },
-          MAKE_10: { label: '100-Benchmarks', explanation: 'Add friendly hundreds.', transformedExpression: `${est}` },
-          FRIENDLY_CHUNKS: { label: 'Quick Est', explanation: `${est}`, transformedExpression: `${est}` },
-        },
-        diagnoseMisconception: () => 'rounding-direction-error',
-      };
+      const boxes = randInt(4, 9);
+      const perBox = randInt(2, 8) * 10;
+      const ans = boxes * perBox;
+      return makeProblem({
+        standardCode: '3.NBT.A.3',
+        prompt: `A school buys ${boxes} boxes of ${perBox} pencils. How many pencils is that?`,
+        expression: `${boxes} × ${perBox} = ?`,
+        answer: ans,
+        distractors: [boxes + perBox, ans / 10, ans + perBox],
+        minChoice: 10,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: 'Pencils', parts: boxes, partValue: String(perBox) } },
+        nextStepPrompt: `Multiply ${boxes} × ${perBox / 10} tens.`,
+        hint: `${boxes} × ${perBox / 10} = ${ans / 10} tens = ${ans}.`,
+        diagnoseMisconception: () => 'added-instead-of-multiplied-tens',
+      });
     },
-    detours: [],
   },
 ];
 
-const g3NfNodes: CurriculumNode[] = [
+// =============================================================================
+// 3.NF — Fractions (6 nodes)
+// =============================================================================
+const nfNodes: CurriculumNode[] = [
   {
-    id: 'g3-nf-1',
-    title: 'Unit Fractions 1/b & a/b',
+    id: '3.nf.1-unit-fractions',
+    title: 'Unit Fractions 1/b',
     shortLabel: 'Unit Fractions',
-    standardCode: '3.NF.1',
-    description: 'Understand 1/b as 1 part of b equal parts, and a/b as a parts of size 1/b.',
-    tutorTip: 'Read 3/4 as "three one-fourth pieces"!',
+    standardCode: '3.NF.A.1',
+    description: 'Understand a fraction 1/b as one part of a whole partitioned into b equal parts.',
+    tutorTip: 'The denominator counts ALL equal parts in 1 whole.',
+    detours: [
+      makeDetour(
+        '3.nf.1-detour-unit',
+        'counted-unshaded-as-denom',
+        'Detour: Denominator = Total Equal Parts',
+        'Counted only unshaded parts instead of total equal parts',
+        'Count every equal section in the fraction bar.',
+        '3.NF.A.1',
+        () => {
+          const den = pickRandom([3, 4, 6, 8]);
+          return {
+            prompt: `A bar is cut into ${den} equal pieces and 1 piece is shaded. What is the denominator?`,
+            expression: `1 / ?`,
+            answer: den,
+            distractors: [den - 1, 1, den + 1],
+            minChoice: 1,
+            visualModel: 'fraction-bar',
+            visualData: { numerator: 1, denominator: den, shape: 'rectangle' },
+            nextStepPrompt: `Count ALL equal parts in 1 whole.`,
+            hint: `There are ${den} equal parts in total.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const denom = pickRandom([3, 4, 6, 8]);
-      const num = randInt(2, denom - 1);
-      return {
-        id: uid('prob'),
-        standardCode: '3.NF.1',
-        prompt: `The bar has ${denom} equal parts and ${num} parts are lit. What fraction is lit?`,
-        expression: `${num} parts of 1/${denom} = ?`,
-        answer: `${num}/${denom}`,
-        choices: [`${num}/${denom}`, `${denom}/${num}`, `1/${denom}`, `${num}/${denom - num || 1}`],
-        inputMode: 'choice',
+      const den = pickRandom([2, 3, 4, 6, 8]);
+      return makeProblem({
+        standardCode: '3.NF.A.1',
+        prompt: `A whole fraction bar has ${den} equal parts with 1 part shaded (1/${den}). How many equal parts make 1 whole?`,
+        expression: `1/${den} → ? parts`,
+        answer: den,
+        distractors: [1, den - 1, den + 1],
+        minChoice: 1,
         visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar'],
-        visualData: { numerator: num, denominator: denom, shape: 'rectangle' },
-        nextStepPrompt: `Numerator = lit parts (${num}), Denominator = total equal parts (${denom}).`,
-        hint: `${num} parts of size 1/${denom} = ${num}/${denom}.`,
-        strategies: {
-          SPLIT: { label: 'Unit Sum', explanation: `${num} copies of 1/${denom}.`, transformedExpression: `${num}/${denom}` },
-          MAKE_10: { label: 'Whole Check', explanation: `${denom}/${denom} = 1 whole.`, transformedExpression: `${num}/${denom}` },
-          FRIENDLY_CHUNKS: { label: 'Lit / Total', explanation: `Top = lit, Bottom = total.`, transformedExpression: `${num}/${denom}` },
-        },
-        diagnoseMisconception: () => 'swapped-numerator-denominator',
-      };
+        visualData: { numerator: 1, denominator: den, shape: 'rectangle' },
+        nextStepPrompt: `Count every equal section in the bar.`,
+        hint: `The denominator ${den} tells how many equal parts make 1 whole.`,
+        diagnoseMisconception: () => 'counted-unshaded-as-denom',
+      });
     },
-    detours: [fractionCompareDetour],
   },
   {
-    id: 'g3-nf-2',
-    title: 'Fractions on the Number Line',
+    id: '3.nf.1-non-unit-fractions',
+    title: 'Build Fractions a/b',
+    shortLabel: 'Build a/b',
+    standardCode: '3.NF.A.1',
+    description: 'Understand a/b as the quantity formed by a parts of size 1/b.',
+    tutorTip: 'The top number (numerator) counts how many unit pieces are shaded.',
+    detours: [
+      makeDetour(
+        '3.nf.1-detour-num',
+        'swapped-num-denom',
+        'Detour: Numerator Counts Shaded Parts',
+        'Swapped numerator and denominator',
+        'Identify the shaded count (top) vs. total equal parts (bottom).',
+        '3.NF.A.1',
+        () => {
+          const den = pickRandom([4, 6, 8]);
+          const num = randInt(2, den - 1);
+          return {
+            prompt: `${num} out of ${den} equal parts are shaded. What is the numerator?`,
+            expression: `? / ${den}`,
+            answer: num,
+            distractors: [den, den - num, num + 1],
+            minChoice: 1,
+            visualModel: 'fraction-bar',
+            visualData: { numerator: num, denominator: den, shape: 'rectangle' },
+            nextStepPrompt: `Count the shaded pieces.`,
+            hint: `The numerator is ${num}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const den = pickRandom([4, 6, 8]);
+      const num = randInt(2, den - 1);
+      return makeProblem({
+        standardCode: '3.NF.A.1',
+        prompt: `How many unit fractions of size 1/${den} are needed to build ${num}/${den}?`,
+        expression: `? × (1/${den}) = ${num}/${den}`,
+        answer: num,
+        distractors: [den, den - num, num + 1],
+        minChoice: 1,
+        visualModel: 'fraction-bar',
+        visualData: { numerator: num, denominator: den, shape: 'rectangle' },
+        nextStepPrompt: `Count the shaded 1/${den} pieces.`,
+        hint: `${num}/${den} is made of ${num} copies of 1/${den}.`,
+        diagnoseMisconception: () => 'swapped-num-denom',
+      });
+    },
+  },
+  {
+    id: '3.nf.2-number-line',
+    title: 'Fractions on a Number Line',
     shortLabel: 'Fraction Line',
-    standardCode: '3.NF.2',
-    description: 'Locate a/b on a number line from 0 to 1 by partitioning into b equal intervals.',
-    tutorTip: 'Count the SPACES (jumps) from 0, not the tick marks!',
+    standardCode: '3.NF.A.2',
+    description: 'Represent fractions on a number line from 0 to 1 partitioned into equal intervals.',
+    tutorTip: 'Count equal spaces (hops) from 0, not tick marks!',
+    detours: [
+      makeDetour(
+        '3.nf.2-detour-ticks',
+        'counted-tick-marks-not-spaces',
+        'Detour: Count Spaces, Not Tick Marks',
+        'Counted 0 as the first hop instead of counting spaces',
+        'Count jumps starting from 0.',
+        '3.NF.A.2',
+        () => {
+          const den = pickRandom([3, 4, 6]);
+          const num = randInt(1, den - 1);
+          return {
+            prompt: `A number line from 0 to 1 is split into ${den} equal spaces. How many hops from 0 is ${num}/${den}?`,
+            expression: `0 → ${num}/${den}`,
+            answer: num,
+            distractors: [num + 1, den, Math.max(1, num - 1)],
+            minChoice: 1,
+            visualModel: 'number-line',
+            visualData: { min: 0, max: den, start: 0, target: num },
+            nextStepPrompt: `Count hops starting at 0.`,
+            hint: `Each hop is 1/${den}, so ${num} hops reach ${num}/${den}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const denom = pickRandom([4, 6, 8]);
-      const num = randInt(1, denom - 1);
-      return {
-        id: uid('prob'),
-        standardCode: '3.NF.2b',
-        prompt: `Starting at 0 on a 0-to-1 line split into ${denom} equal spaces, you hop ${num} spaces of 1/${denom}. Where do you land?`,
-        expression: `0 + ${num} hops of 1/${denom} = ?`,
-        answer: `${num}/${denom}`,
-        choices: [`${num}/${denom}`, `${num + 1}/${denom}`, `1/${num}`, `${denom}/${num}`],
-        inputMode: 'choice',
-        visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar', 'number-line'],
-        visualData: { numerator: num, denominator: denom, shape: 'rectangle' },
-        nextStepPrompt: `Each hop is 1/${denom}. After ${num} hops, you are at...`,
-        hint: `${num} lengths of 1/${denom} from 0 lands at ${num}/${denom}.`,
-        strategies: {
-          SPLIT: { label: 'Count Spaces', explanation: `${num} equal intervals of 1/${denom}.`, transformedExpression: `${num}/${denom}` },
-          MAKE_10: { label: 'Compare to 1/2', explanation: `Halfway is ${denom / 2}/${denom}.`, transformedExpression: `${num}/${denom}` },
-          FRIENDLY_CHUNKS: { label: 'Hop 1/b', explanation: `Endpoint = ${num}/${denom}.`, transformedExpression: `${num}/${denom}` },
-        },
-        diagnoseMisconception: () => 'counted-ticks-not-spaces',
-      };
+      const den = pickRandom([4, 6, 8]);
+      const num = randInt(2, den - 1);
+      return makeProblem({
+        standardCode: '3.NF.A.2',
+        prompt: `From 0 to 1, the line is divided into ${den} equal hops. How many hops from 0 is ${num}/${den}?`,
+        expression: `${num}/${den} = ? hops`,
+        answer: num,
+        distractors: [den, num + 1, Math.max(1, num - 1)],
+        minChoice: 1,
+        visualModel: 'number-line',
+        visualData: { min: 0, max: den, start: 0, target: num },
+        nextStepPrompt: `Count equal spaces from 0.`,
+        hint: `Each hop is 1/${den}, so ${num} hops = ${num}/${den}.`,
+        diagnoseMisconception: () => 'counted-tick-marks-not-spaces',
+      });
     },
-    detours: [fractionCompareDetour],
   },
   {
-    id: 'g3-nf-3',
-    title: 'Equivalent Fractions (1/2 = 2/4)',
-    shortLabel: 'Equiv Fractions',
-    standardCode: '3.NF.3a / 3.NF.3b',
+    id: '3.nf.3-equivalent',
+    title: 'Equivalent Fractions',
+    shortLabel: 'Equivalent',
+    standardCode: '3.NF.A.3',
     description: 'Recognize and generate simple equivalent fractions using visual models.',
-    tutorTip: 'Doubling both numerator and denominator cuts each piece in half—the total shaded size stays identical!',
+    tutorTip: 'Same shaded length means equivalent fractions!',
+    detours: [
+      makeDetour(
+        '3.nf.3-detour-equiv',
+        'added-same-to-num-and-denom',
+        'Detour: Multiply Both by the Same Factor',
+        'Added the same number to numerator and denominator instead of multiplying',
+        'Multiply numerator and denominator by the same whole number.',
+        '3.NF.A.3',
+        () => {
+          const mult = pickRandom([2, 3, 4]);
+          const newDen = 2 * mult;
+          return {
+            prompt: `1/2 = ?/${newDen}. What numerator makes the fraction equivalent to 1/2?`,
+            expression: `1/2 = ?/${newDen}`,
+            answer: mult,
+            distractors: [mult + 1, 1, newDen - 1],
+            minChoice: 1,
+            visualModel: 'fraction-bar',
+            visualData: { numerator: mult, denominator: newDen, shape: 'rectangle' },
+            nextStepPrompt: `Multiply 1 and 2 both by ${mult}.`,
+            hint: `1 × ${mult} = ${mult}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
       const pairs = [
-        { a: '1/2', b: '2/4', num: 1, den: 2, choices: ['2/4', '1/4', '3/4', '2/3'] },
-        { a: '1/2', b: '3/6', num: 1, den: 2, choices: ['3/6', '2/6', '1/6', '4/6'] },
-        { a: '2/3', b: '4/6', num: 2, den: 3, choices: ['4/6', '2/6', '3/6', '5/6'] },
-        { a: '3/4', b: '6/8', num: 3, den: 4, choices: ['6/8', '3/8', '4/8', '5/8'] },
+        { n1: 1, d1: 2, n2: 2, d2: 4 },
+        { n1: 1, d1: 2, n2: 3, d2: 6 },
+        { n1: 1, d1: 2, n2: 4, d2: 8 },
+        { n1: 1, d1: 3, n2: 2, d2: 6 },
+        { n1: 2, d1: 3, n2: 4, d2: 6 },
+        { n1: 3, d1: 4, n2: 6, d2: 8 },
       ];
-      const item = pickRandom(pairs);
-      return {
-        id: uid('prob'),
-        standardCode: '3.NF.3b',
-        prompt: `Which fraction covers the EXACT same amount of the whole as ${item.a}?`,
-        expression: `${item.a} = ?`,
-        answer: item.b,
-        choices: item.choices,
-        inputMode: 'choice',
+      const p = pickRandom(pairs);
+      return makeProblem({
+        standardCode: '3.NF.A.3',
+        prompt: `Find the missing numerator: ${p.n1}/${p.d1} = ?/${p.d2}`,
+        expression: `${p.n1}/${p.d1} = ?/${p.d2}`,
+        answer: p.n2,
+        distractors: [p.n1, p.n2 + 1, Math.max(1, p.n2 - 1)],
+        minChoice: 1,
         visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar'],
-        visualData: { numerator: item.num, denominator: item.den, shape: 'rectangle' },
-        nextStepPrompt: 'Split each piece into 2 smaller equal pieces!',
-        hint: `Multiply top and bottom by 2: ${item.a} = ${item.b}.`,
-        strategies: {
-          SPLIT: { label: 'Subdivide ×2', explanation: 'Cut each piece in half.', transformedExpression: item.b },
-          MAKE_10: { label: 'Same Size', explanation: 'Total shaded area is unchanged.', transformedExpression: item.b },
-          FRIENDLY_CHUNKS: { label: 'Scale Top & Bot', explanation: `×2 on top and bottom.`, transformedExpression: item.b },
-        },
-        diagnoseMisconception: () => 'bigger-denominator-bigger-fraction',
-      };
+        visualData: { numerator: p.n2, denominator: p.d2, shape: 'rectangle' },
+        nextStepPrompt: `${p.d2} is ${p.d2 / p.d1} times ${p.d1}. Multiply ${p.n1} by ${p.d2 / p.d1}.`,
+        hint: `${p.n1} × ${p.d2 / p.d1} = ${p.n2}.`,
+        diagnoseMisconception: () => 'added-same-to-num-and-denom',
+      });
     },
-    detours: [fractionCompareDetour],
   },
   {
-    id: 'g3-nf-4',
+    id: '3.nf.3-whole-numbers',
     title: 'Whole Numbers as Fractions',
-    shortLabel: 'Wholes = a/b',
-    standardCode: '3.NF.3c',
-    description: 'Express whole numbers as fractions (3 = 3/1, 4/4 = 1).',
-    tutorTip: '4/4 means 4 pieces of 1/4, which fills 1 whole!',
+    shortLabel: 'Whole as Fraction',
+    standardCode: '3.NF.A.3c',
+    description: 'Express whole numbers as fractions and recognize fractions equivalent to whole numbers.',
+    tutorTip: '1 whole = d/d, so W wholes = (W × d)/d.',
+    detours: [
+      makeDetour(
+        '3.nf.3-detour-whole',
+        'confused-whole-with-unit',
+        'Detour: All Parts Shaded = 1 Whole',
+        'Confused 1/d with d/d',
+        'See that d parts of size 1/d make 1 whole.',
+        '3.NF.A.3c',
+        () => {
+          const den = pickRandom([3, 4, 6, 8]);
+          return {
+            prompt: `How many 1/${den} pieces make 1 whole (${den}/${den})?`,
+            expression: `?/${den} = 1`,
+            answer: den,
+            distractors: [1, den - 1, den * 2],
+            minChoice: 1,
+            visualModel: 'fraction-bar',
+            visualData: { numerator: den, denominator: den, shape: 'rectangle' },
+            nextStepPrompt: `Shade all ${den} parts to make 1 whole.`,
+            hint: `${den}/${den} = 1.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const whole = randInt(2, 6);
-      return {
-        id: uid('prob'),
-        standardCode: '3.NF.3c',
-        prompt: `How do you write the whole number ${whole} as a fraction with denominator 1?`,
-        expression: `${whole} = ?/1`,
-        answer: `${whole}/1`,
-        choices: [`${whole}/1`, `1/${whole}`, `${whole}/${whole}`, `${whole * 2}/1`],
-        inputMode: 'choice',
+      const den = pickRandom([2, 3, 4, 6]);
+      const wholes = randInt(2, 4);
+      const ans = wholes * den;
+      return makeProblem({
+        standardCode: '3.NF.A.3c',
+        prompt: `Write the whole number ${wholes} as a fraction with denominator ${den}: ${wholes} = ?/${den}`,
+        expression: `${wholes} = ?/${den}`,
+        answer: ans,
+        distractors: [wholes, den, ans - den],
+        minChoice: 1,
         visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar'],
-        visualData: { numerator: whole, denominator: whole, shape: 'rectangle' },
-        nextStepPrompt: `Each whole has size 1/1. You have ${whole} wholes!`,
-        hint: `${whole} = ${whole}/1 (whereas ${whole}/${whole} = 1).`,
-        strategies: {
-          SPLIT: { label: 'Whole Units', explanation: `${whole} wholes of size 1/1.`, transformedExpression: `${whole}/1` },
-          MAKE_10: { label: 'Division Link', explanation: `${whole} ÷ 1 = ${whole}.`, transformedExpression: `${whole}/1` },
-          FRIENDLY_CHUNKS: { label: 'Over 1', explanation: `Any whole n = n/1.`, transformedExpression: `${whole}/1` },
-        },
-        diagnoseMisconception: () => 'bigger-denominator-bigger-fraction',
-      };
+        visualData: { numerator: den, denominator: den, shape: 'rectangle' },
+        nextStepPrompt: `Multiply ${wholes} wholes × ${den} parts per whole.`,
+        hint: `${wholes} × ${den} = ${ans}, so ${wholes} = ${ans}/${den}.`,
+        diagnoseMisconception: () => 'confused-whole-with-unit',
+      });
     },
-    detours: [fractionCompareDetour],
   },
   {
-    id: 'g3-nf-5',
-    title: 'Compare: Same Denominator',
-    shortLabel: 'Same Denom',
-    standardCode: '3.NF.3d',
-    description: 'Compare two fractions with the same denominator (same-size pieces).',
-    tutorTip: 'When denominators match, the pieces are the same size—just compare how many pieces!',
+    id: '3.nf.3-compare',
+    title: 'Compare Fractions (Same Num or Denom)',
+    shortLabel: 'Compare Fractions',
+    standardCode: '3.NF.A.3d',
+    description: 'Compare two fractions with the same numerator or same denominator.',
+    tutorTip: 'When numerators are equal, a SMALLER denominator means BIGGER pieces!',
+    detours: [
+      makeDetour(
+        '3.nf.3-detour-cmp',
+        'larger-denom-means-larger',
+        'Detour: Smaller Denominator = Bigger Pieces',
+        'Thought a larger denominator makes a larger fraction',
+        'Compare cutting a bar into 3 pieces vs. 6 pieces.',
+        '3.NF.A.3d',
+        () => ({
+          prompt: `Which fraction has LARGER pieces: 1/3 or 1/6? Enter the denominator of the LARGER fraction.`,
+          expression: `1/3 vs 1/6`,
+          answer: 3,
+          distractors: [6, 9, 1],
+          minChoice: 1,
+          visualModel: 'fraction-bar',
+          visualData: { numerator: 1, denominator: 3, shape: 'rectangle' },
+          nextStepPrompt: `Fewer cuts = larger pieces.`,
+          hint: `1/3 is bigger than 1/6, so denominator 3 gives the larger fraction.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      const denom = pickRandom([4, 6, 8]);
-      const n1 = randInt(1, denom - 1);
-      let n2 = randInt(1, denom - 1);
-      if (n2 === n1) n2 = n1 === 1 ? 2 : n1 - 1;
-      const sym = n1 > n2 ? '>' : '<';
-      return {
-        id: uid('prob'),
-        standardCode: '3.NF.3d',
-        prompt: `Both fractions have ${denom}ths (same-size pieces). Compare ${n1}/${denom} and ${n2}/${denom}:`,
-        expression: `${n1}/${denom}  [ ? ]  ${n2}/${denom}`,
-        answer: sym,
-        choices: ['>', '<', '='],
-        inputMode: 'comparison',
+      const dSmall = pickRandom([2, 3, 4]);
+      const dLarge = pickRandom([6, 8]);
+      return makeProblem({
+        standardCode: '3.NF.A.3d',
+        prompt: `Compare 1/${dSmall} and 1/${dLarge}. Which denominator gives the GREATER fraction?`,
+        expression: `1/${dSmall} > 1/${dLarge}`,
+        answer: dSmall,
+        distractors: [dLarge, 1, dSmall + 1],
+        minChoice: 1,
         visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar', 'balance-scale'],
-        visualData: { numerator: n1, denominator: denom, shape: 'rectangle' },
-        nextStepPrompt: `Compare ${n1} pieces vs ${n2} pieces of size 1/${denom}.`,
-        hint: `${n1}/${denom} ${sym} ${n2}/${denom}.`,
-        strategies: {
-          SPLIT: { label: 'Same Size Pieces', explanation: `Both use 1/${denom}.`, transformedExpression: `${n1} vs ${n2}` },
-          MAKE_10: { label: 'Compare to Whole', explanation: `Closer to ${denom}/${denom} is bigger.`, transformedExpression: sym },
-          FRIENDLY_CHUNKS: { label: 'More Pieces', explanation: `${Math.max(n1, n2)} > ${Math.min(n1, n2)}.`, transformedExpression: sym },
-        },
-        diagnoseMisconception: () => 'bigger-denominator-bigger-fraction',
-      };
+        visualData: { numerator: 1, denominator: dSmall, shape: 'rectangle' },
+        nextStepPrompt: `Fewer equal cuts means each piece is bigger.`,
+        hint: `1/${dSmall} > 1/${dLarge}, so ${dSmall} is the denominator of the greater fraction.`,
+        diagnoseMisconception: () => 'larger-denom-means-larger',
+      });
     },
-    detours: [fractionCompareDetour],
-  },
-  {
-    id: 'g3-nf-6',
-    title: 'Compare: Same Numerator',
-    shortLabel: 'Same Numer',
-    standardCode: '3.NF.3d',
-    description: 'Compare two fractions with the same numerator by reasoning about piece size.',
-    tutorTip: 'Same number of pieces, so compare the SIZE of each piece (smaller denominator = larger piece)!',
-    generateProblem: () => {
-      const num = pickRandom([1, 2, 3]);
-      const d1 = pickRandom([3, 4]);
-      const d2 = pickRandom([6, 8]);
-      return {
-        id: uid('prob'),
-        standardCode: '3.NF.3d',
-        prompt: `Both have ${num} pieces! Compare piece sizes: ${num}/${d1} vs ${num}/${d2}`,
-        expression: `${num}/${d1}  [ ? ]  ${num}/${d2}`,
-        answer: '>',
-        choices: ['>', '<', '='],
-        inputMode: 'comparison',
-        visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar'],
-        visualData: { numerator: num, denominator: d1, shape: 'rectangle' },
-        nextStepPrompt: `Are ${d1}ths larger or smaller than ${d2}ths?`,
-        hint: `Fewer cuts (${d1}) means BIGGER pieces, so ${num}/${d1} > ${num}/${d2}!`,
-        strategies: {
-          SPLIT: { label: 'Piece Size', explanation: `1/${d1} > 1/${d2}.`, transformedExpression: `${num}/${d1} > ${num}/${d2}` },
-          MAKE_10: { label: 'Same Whole', explanation: `${d1} parts vs ${d2} parts of same whole.`, transformedExpression: '>' },
-          FRIENDLY_CHUNKS: { label: 'Fewer Cuts = Bigger', explanation: `${d1} < ${d2} → larger pieces.`, transformedExpression: '>' },
-        },
-        diagnoseMisconception: () => 'bigger-denominator-bigger-fraction',
-      };
-    },
-    detours: [fractionCompareDetour],
   },
 ];
 
-const g3MdGNodes: CurriculumNode[] = [
+// =============================================================================
+// 3.MD — Measurement & Data (7 nodes)
+// =============================================================================
+const mdNodes: CurriculumNode[] = [
   {
-    id: 'g3-md-1',
-    title: 'Elapsed Time in Minutes',
+    id: '3.md.1-elapsed-time',
+    title: 'Elapsed Time on a Number Line',
     shortLabel: 'Elapsed Time',
-    standardCode: '3.MD.1',
-    description: 'Tell time to the nearest minute and solve elapsed-time problems on a number line.',
-    tutorTip: 'Jump to the next friendly hour or 10-minute mark on a time number line!',
+    standardCode: '3.MD.A.1',
+    description: 'Tell and write time to the nearest minute and solve elapsed time intervals in minutes.',
+    tutorTip: 'Count minutes along a 60-minute number line!',
+    detours: [
+      makeDetour(
+        '3.md.1-detour-time',
+        'used-base-100-for-minutes',
+        'Detour: Hours Have 60 Minutes',
+        'Added or subtracted time using 100 instead of 60',
+        'Track minutes on a 0–60 minute number line.',
+        '3.MD.A.1',
+        () => {
+          const startMin = randInt(10, 25);
+          const addMin = randInt(15, 25);
+          const ans = startMin + addMin;
+          return {
+            prompt: `Practice starts at 3:${startMin} and lasts ${addMin} minutes. At how many minutes past 3:00 does it end?`,
+            expression: `${startMin} + ${addMin} = ?`,
+            answer: ans,
+            distractors: [ans + 10, ans - 10, addMin],
+            minChoice: 1,
+            visualModel: 'number-line',
+            visualData: { min: 0, max: 60, start: startMin, target: ans },
+            nextStepPrompt: `Add ${addMin} minutes to ${startMin}.`,
+            hint: `${startMin} + ${addMin} = ${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const startMin = pickRandom([15, 20, 25]);
-      const addMin = pickRandom([20, 25, 30]);
-      const endMin = startMin + addMin;
-      return {
-        id: uid('prob'),
-        standardCode: '3.MD.1',
-        prompt: `Math Rush starts at 2:${startMin} and lasts ${addMin} minutes. What minute does it end at (2:__)?`,
-        expression: `2:${startMin} + ${addMin} min = 2:?`,
-        answer: String(endMin),
-        choices: buildNumericChoices(endMin, [endMin + 10, endMin - 5, addMin], 10),
-        inputMode: 'number',
+      const start = randInt(12, 35);
+      const end = start + randInt(14, 24);
+      const elapsed = end - start;
+      return makeProblem({
+        standardCode: '3.MD.A.1',
+        prompt: `A movie starts at 4:${start} and ends at 4:${end}. How many minutes long is it?`,
+        expression: `4:${end} − 4:${start} = ? min`,
+        answer: elapsed,
+        distractors: [elapsed + 5, Math.max(1, elapsed - 5), end],
+        minChoice: 1,
         visualModel: 'number-line',
-        alternateVisuals: ['number-line', 'measurement-ruler'],
-        visualData: { min: 0, max: 60, start: startMin, jumps: [addMin] },
-        nextStepPrompt: `Start at ${startMin} minutes and jump +${addMin} minutes.`,
-        hint: `${startMin} + ${addMin} = ${endMin} → 2:${endMin}.`,
-        strategies: {
-          SPLIT: { label: 'Jump by 10s', explanation: `Hop 10s from ${startMin}.`, transformedExpression: `${endMin}` },
-          MAKE_10: { label: 'Friendly 30', explanation: 'Bridge through :30 if helpful.', transformedExpression: `${endMin}` },
-          FRIENDLY_CHUNKS: { label: 'Add Minutes', explanation: `${startMin} + ${addMin} = ${endMin}.`, transformedExpression: `${endMin}` },
-        },
-        diagnoseMisconception: () => 'elapsed-time-hour-error',
-      };
+        visualData: { min: 0, max: 60, start, target: end },
+        nextStepPrompt: `Count minutes from ${start} to ${end}.`,
+        hint: `${end} − ${start} = ${elapsed} minutes.`,
+        diagnoseMisconception: () => 'used-base-100-for-minutes',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g3-md-2',
-    title: 'Liquid Volume (L) & Mass (g, kg)',
-    shortLabel: 'Mass & Volume',
-    standardCode: '3.MD.2',
-    description: 'Solve one-step word problems involving masses (g, kg) and liquid volumes (L).',
-    tutorTip: 'Look for equal-group or part-whole structure in measurement units.',
+    id: '3.md.2-volume-mass',
+    title: 'Liquid Volume & Mass Problems',
+    shortLabel: 'Volume & Mass',
+    standardCode: '3.MD.A.2',
+    description: 'Measure and estimate liquid volumes and masses using grams, kilograms, and liters.',
+    tutorTip: 'Use equal-group tape diagrams for grams, kilograms, and liters.',
+    detours: [
+      makeDetour(
+        '3.md.2-detour-mass',
+        'wrong-mass-operation',
+        'Detour: Equal Containers',
+        'Added instead of multiplying or dividing equal containers',
+        'Match containers to equal parts in a tape diagram.',
+        '3.MD.A.2',
+        () => {
+          const jugs = randInt(3, 6);
+          const liters = randInt(2, 5);
+          const ans = jugs * liters;
+          return {
+            prompt: `${jugs} water jugs each hold ${liters} liters. Total liters?`,
+            expression: `${jugs} × ${liters} L = ?`,
+            answer: ans,
+            distractors: [jugs + liters, ans - liters, ans + liters],
+            minChoice: 1,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: 'Liters', parts: jugs, partValue: String(liters) } },
+            nextStepPrompt: `Multiply ${jugs} × ${liters}.`,
+            hint: `${jugs} × ${liters} = ${ans} L.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const beakers = randInt(4, 7);
-      const litersEach = randInt(3, 6);
-      const total = beakers * litersEach;
-      return {
-        id: uid('prob'),
-        standardCode: '3.MD.2',
-        prompt: `${beakers} identical tanks each hold ${litersEach} liters (L) of coolant. Total liters?`,
-        expression: `${beakers} × ${litersEach} L = ? L`,
-        answer: String(total),
-        choices: buildNumericChoices(total, [beakers + litersEach, total - litersEach, total + litersEach], 5),
-        inputMode: 'number',
-        visualModel: 'array-grid',
-        alternateVisuals: ['array-grid', 'number-line'],
-        visualData: { rows: beakers, cols: litersEach },
-        nextStepPrompt: `Multiply ${beakers} tanks × ${litersEach} L.`,
-        hint: `${beakers} × ${litersEach} = ${total} L.`,
-        strategies: {
-          SPLIT: { label: 'Split Tanks', explanation: `${beakers} groups of ${litersEach}.`, transformedExpression: `${total}` },
-          MAKE_10: { label: '5-Anchor', explanation: beakers >= 5 ? `5×${litersEach} + ${beakers - 5}×${litersEach}` : `${total}`, transformedExpression: `${total}` },
-          FRIENDLY_CHUNKS: { label: `Skip by ${litersEach}`, explanation: `Total = ${total} L.`, transformedExpression: `${total}` },
-        },
-        diagnoseMisconception: () => 'distributive-forgot-second-part',
-      };
+      const bags = randInt(4, 8);
+      const gramsPerBag = randInt(3, 9) * 10;
+      const total = bags * gramsPerBag;
+      return makeProblem({
+        standardCode: '3.MD.A.2',
+        prompt: `${total} grams of flour are divided equally into ${bags} bags. How many grams per bag?`,
+        expression: `${total} g ÷ ${bags} = ?`,
+        answer: gramsPerBag,
+        distractors: [total - bags, gramsPerBag + 10, Math.max(10, gramsPerBag - 10)],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: `${total} g`, parts: bags, partValue: '?' } },
+        nextStepPrompt: `Divide ${total} by ${bags}.`,
+        hint: `${total} ÷ ${bags} = ${gramsPerBag} g.`,
+        diagnoseMisconception: () => 'wrong-mass-operation',
+      });
     },
-    detours: [distributiveDetour],
   },
   {
-    id: 'g3-md-3',
-    title: 'Scaled Bar Graphs',
+    id: '3.md.3-scaled-graphs',
+    title: 'Scaled Picture & Bar Graphs',
     shortLabel: 'Scaled Graphs',
-    standardCode: '3.MD.3',
-    description: 'Solve one- and two-step problems using scaled bar graphs (each square = 5 or 10).',
-    tutorTip: 'Always check the SCALE first (1 square = 5 items, not 1)!',
+    standardCode: '3.MD.B.3',
+    description: 'Draw and solve problems using scaled picture graphs and scaled bar graphs.',
+    tutorTip: 'Always multiply the number of symbols by the graph key scale!',
+    detours: [
+      makeDetour(
+        '3.md.3-detour-scale',
+        'ignored-graph-scale',
+        'Detour: Multiply by the Key Scale',
+        'Counted symbols as 1 each instead of using the scale',
+        'Each symbol equals multiple items — multiply by the scale.',
+        '3.MD.B.3',
+        () => {
+          const icons = randInt(3, 6);
+          const scale = pickRandom([2, 5, 10]);
+          const ans = icons * scale;
+          return {
+            prompt: `In a picture graph, each star = ${scale} books. A row has ${icons} stars. How many books?`,
+            expression: `${icons} × ${scale} = ?`,
+            answer: ans,
+            distractors: [icons, icons + scale, ans + scale],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: icons, cols: scale },
+            nextStepPrompt: `Multiply ${icons} stars × ${scale}.`,
+            hint: `${icons} × ${scale} = ${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const scale = 5;
-      const bars = randInt(3, 7);
-      const total = bars * scale;
-      return {
-        id: uid('prob'),
-        standardCode: '3.MD.3',
-        prompt: `On a scaled graph where EACH square = ${scale} students, a bar has ${bars} squares. How many students?`,
-        expression: `${bars} squares × ${scale} = ?`,
-        answer: String(total),
-        choices: buildNumericChoices(total, [bars, bars + scale, total + 5], 3),
-        inputMode: 'number',
+      const scale = pickRandom([2, 5, 10]);
+      const aIcons = randInt(4, 7);
+      const bIcons = randInt(1, aIcons - 1);
+      const diff = (aIcons - bIcons) * scale;
+      return makeProblem({
+        standardCode: '3.MD.B.3',
+        prompt: `Each symbol on a graph = ${scale} votes. Soccer has ${aIcons} symbols and Tennis has ${bIcons}. How many MORE votes does Soccer have?`,
+        expression: `(${aIcons} − ${bIcons}) × ${scale} = ?`,
+        answer: diff,
+        distractors: [aIcons - bIcons, diff + scale, aIcons * scale],
+        minChoice: 1,
         visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
-        visualData: { rows: bars, cols: scale },
-        nextStepPrompt: `Skip-count by ${scale}s for ${bars} squares.`,
-        hint: `${bars} × ${scale} = ${total} students.`,
-        strategies: {
-          SPLIT: { label: 'Check Scale', explanation: `1 square = ${scale}.`, transformedExpression: `${bars} × ${scale}` },
-          MAKE_10: { label: 'Pairs of 5 = 10', explanation: 'Every 2 squares = 10!', transformedExpression: `${total}` },
-          FRIENDLY_CHUNKS: { label: 'Skip by 5s', explanation: `${total}`, transformedExpression: `${total}` },
-        },
+        visualData: { rows: aIcons - bIcons, cols: scale },
+        nextStepPrompt: `Subtract symbols (${aIcons} − ${bIcons}) then multiply by ${scale}.`,
+        hint: `${aIcons - bIcons} × ${scale} = ${diff}.`,
         diagnoseMisconception: () => 'ignored-graph-scale',
-      };
+      });
     },
-    detours: [],
   },
   {
-    id: 'g3-md-4',
-    title: 'Area via Tiling (L × W)',
-    shortLabel: 'Area (L × W)',
-    standardCode: '3.MD.5 / 3.MD.7b',
-    description: 'Find the area of a rectangle by tiling unit squares and multiplying side lengths.',
-    tutorTip: 'Area counts the unit squares INSIDE the rectangle (rows × columns).',
+    id: '3.md.7-area-tiling',
+    title: 'Area by Tiling & L × W',
+    shortLabel: 'Area L × W',
+    standardCode: '3.MD.C.7a',
+    description: 'Relate area to multiplication and addition by tiling rectangles with unit squares.',
+    tutorTip: 'Area counts the squares INSIDE (rows × columns), not around the outside!',
+    detours: [
+      makeDetour(
+        '3.md.7-detour-perim',
+        'computed-perimeter-instead-of-area',
+        'Detour: Area Counts Inside Squares',
+        'Computed perimeter instead of area',
+        'Multiply rows × columns to count all unit squares inside.',
+        '3.MD.C.7a',
+        () => {
+          const r = randInt(3, 6);
+          const c = randInt(4, 7);
+          const ans = r * c;
+          return {
+            prompt: `A rectangle is ${r} units tall and ${c} units wide. What is its AREA in square units?`,
+            expression: `${r} × ${c} = ?`,
+            answer: ans,
+            distractors: [2 * (r + c), r + c, ans - c],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: r, cols: c },
+            nextStepPrompt: `Multiply ${r} × ${c}.`,
+            hint: `Area = ${r} × ${c} = ${ans} sq units.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const l = randInt(4, 8);
-      const w = randInt(3, 6);
-      const area = l * w;
-      return {
-        id: uid('prob'),
-        standardCode: '3.MD.7b',
-        prompt: `Find the AREA (square units) of a rectangle that is ${w} units wide and ${l} units long:`,
-        expression: `Area = ${w} × ${l} = ?`,
-        answer: String(area),
-        choices: buildNumericChoices(area, [2 * (l + w), l + w, area + l], 6),
-        inputMode: 'number',
+      const r = randInt(3, 8);
+      const c = randInt(4, 9);
+      const ans = r * c;
+      return makeProblem({
+        standardCode: '3.MD.C.7a',
+        prompt: `Find the area of a ${r} × ${c} tiled rectangle.`,
+        expression: `${r} × ${c} = ? sq units`,
+        answer: ans,
+        distractors: [2 * (r + c), r + c, ans + r],
+        minChoice: 1,
         visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
-        visualData: { rows: w, cols: l },
-        nextStepPrompt: `Multiply rows (${w}) × columns (${l}).`,
-        hint: `Area = ${w} × ${l} = ${area} square units.`,
-        strategies: {
-          SPLIT: { label: 'Tile Rows', explanation: `${w} rows of ${l} unit squares.`, transformedExpression: `${w} × ${l}` },
-          MAKE_10: { label: '5-Split', explanation: l > 5 ? `${w}×5 + ${w}×${l - 5}` : `${area}`, transformedExpression: `${area}` },
-          FRIENDLY_CHUNKS: { label: 'L × W', explanation: `${area} sq units.`, transformedExpression: `${area}` },
-        },
-        diagnoseMisconception: () => 'confused-perimeter-and-area',
-      };
+        visualData: { rows: r, cols: c },
+        nextStepPrompt: `Multiply rows × columns.`,
+        hint: `${r} × ${c} = ${ans}.`,
+        diagnoseMisconception: () => 'computed-perimeter-instead-of-area',
+      });
     },
-    detours: [perimeterAreaDetour],
   },
   {
-    id: 'g3-md-5',
-    title: 'Additive Rectilinear Area',
+    id: '3.md.7-distributive-area',
+    title: 'Rectilinear & Distributive Area',
     shortLabel: 'Split Area',
-    standardCode: '3.MD.7d',
-    description: 'Decompose rectilinear figures into non-overlapping rectangles and add their areas.',
-    tutorTip: 'Slice L-shapes into two clean rectangles, find each L×W, then add!',
+    standardCode: '3.MD.C.7d',
+    description: 'Find areas of rectilinear figures by decomposing them into non-overlapping rectangles.',
+    tutorTip: 'Split L-shapes into two rectangles, find each area, and add!',
+    detours: [
+      makeDetour(
+        '3.md.7-detour-rectilinear',
+        'forgot-second-rectangle',
+        'Detour: Add Both Rectangle Areas',
+        'Only found the area of one rectangle in the composite shape',
+        'Compute both non-overlapping rectangle areas and add them.',
+        '3.MD.C.7d',
+        () => {
+          const r = randInt(3, 5);
+          const c1 = randInt(3, 5);
+          const c2 = randInt(2, 4);
+          const ans = r * c1 + r * c2;
+          return {
+            prompt: `A rectangle is split into a ${r}×${c1} part and a ${r}×${c2} part. Total area?`,
+            expression: `(${r}×${c1}) + (${r}×${c2}) = ?`,
+            answer: ans,
+            distractors: [r * c1, r * c2, r + c1 + c2],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: r, cols: c1 + c2 },
+            nextStepPrompt: `Add ${r * c1} + ${r * c2}.`,
+            hint: `${r * c1} + ${r * c2} = ${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const a1 = randInt(3, 5) * randInt(3, 5);
-      const a2 = randInt(2, 4) * randInt(2, 4);
+      const r = randInt(3, 6);
+      const c1 = randInt(3, 6);
+      const c2 = randInt(2, 5);
+      const a1 = r * c1;
+      const a2 = r * c2;
       const total = a1 + a2;
-      return {
-        id: uid('prob'),
-        standardCode: '3.MD.7d',
-        prompt: `An L-shaped floor splits into Rectangle A (area ${a1} sq ft) and Rectangle B (area ${a2} sq ft). Total area?`,
-        expression: `${a1} + ${a2} = ? sq ft`,
-        answer: String(total),
-        choices: buildNumericChoices(total, [a1 * a2, Math.abs(a1 - a2), total + 4], 5),
-        inputMode: 'number',
-        visualModel: 'number-bond',
-        alternateVisuals: ['number-bond'],
-        visualData: { whole: total, partA: a1, partB: a2 },
-        nextStepPrompt: `Add the two non-overlapping rectangle areas: ${a1} + ${a2}.`,
-        hint: `${a1} + ${a2} = ${total} sq ft.`,
-        strategies: {
-          SPLIT: { label: 'Two Rectangles', explanation: `Area A (${a1}) + Area B (${a2}).`, transformedExpression: `${a1} + ${a2}` },
-          MAKE_10: { label: 'Make Friendly 10', explanation: 'Combine tens and ones.', transformedExpression: `${total}` },
-          FRIENDLY_CHUNKS: { label: 'Additive Area', explanation: `${total} sq ft.`, transformedExpression: `${total}` },
-        },
-        diagnoseMisconception: () => 'confused-perimeter-and-area',
-      };
+      return makeProblem({
+        standardCode: '3.MD.C.7d',
+        prompt: `An L-shaped patio splits into two rectangles: ${r}×${c1} and ${r}×${c2}. Total area?`,
+        expression: `(${r}×${c1}) + (${r}×${c2}) = ?`,
+        answer: total,
+        distractors: [a1, a2, total + r],
+        minChoice: 1,
+        visualModel: 'array-grid',
+        visualData: { rows: r, cols: c1 + c2 },
+        nextStepPrompt: `Find ${a1} + ${a2}.`,
+        hint: `${a1} + ${a2} = ${total}.`,
+        diagnoseMisconception: () => 'forgot-second-rectangle',
+      });
     },
-    detours: [perimeterAreaDetour],
   },
   {
-    id: 'g3-md-6',
+    id: '3.md.8-perimeter-vs-area',
     title: 'Perimeter vs. Area',
     shortLabel: 'Perimeter',
-    standardCode: '3.MD.8',
-    description: 'Find the perimeter of polygons and distinguish linear perimeter from square area.',
-    tutorTip: 'Perimeter = fence around the outside (add all sides); Area = carpet inside (L × W).',
+    standardCode: '3.MD.D.8',
+    description: 'Solve real-world problems involving perimeters of polygons, including finding an unknown side.',
+    tutorTip: 'Perimeter adds ALL 4 sides: P = L + W + L + W.',
+    detours: [
+      makeDetour(
+        '3.md.8-detour-sides',
+        'only-added-two-sides',
+        'Detour: Add All 4 Sides for Perimeter',
+        'Only added length + width once instead of all 4 sides',
+        'Include both pairs of opposite sides in the perimeter.',
+        '3.MD.D.8',
+        () => {
+          const l = randInt(5, 9);
+          const w = randInt(2, 5);
+          const perim = 2 * (l + w);
+          return {
+            prompt: `A rectangle is ${l} cm long and ${w} cm wide. What is its PERIMETER?`,
+            expression: `${l} + ${w} + ${l} + ${w} = ?`,
+            answer: perim,
+            distractors: [l + w, l * w, perim - w],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: w, cols: l },
+            nextStepPrompt: `Add all 4 sides around the outside.`,
+            hint: `2 × (${l} + ${w}) = ${perim}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const l = randInt(5, 9);
-      const w = randInt(2, 5);
+      const l = randInt(6, 11);
+      const w = randInt(3, 7);
       const perim = 2 * (l + w);
-      return {
-        id: uid('prob'),
-        standardCode: '3.MD.8',
-        prompt: `Find the PERIMETER (distance around the outside) of a ${l} × ${w} rectangle:`,
-        expression: `P = ${l} + ${w} + ${l} + ${w} = ?`,
-        answer: String(perim),
-        choices: buildNumericChoices(perim, [l * w, l + w, perim + 2], 6),
-        inputMode: 'number',
+      return makeProblem({
+        standardCode: '3.MD.D.8',
+        prompt: `A rectangular fence has perimeter ${perim} m and width ${w} m. What is its length?`,
+        expression: `2(L + ${w}) = ${perim}`,
+        answer: l,
+        distractors: [perim - w, l + w, Math.max(1, l - 2)],
+        minChoice: 1,
         visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
         visualData: { rows: w, cols: l },
-        nextStepPrompt: `Add all 4 sides: (${l} + ${w}) × 2.`,
-        hint: `${l} + ${w} = ${l + w}, doubled = ${perim}.`,
-        strategies: {
-          SPLIT: { label: '2L + 2W', explanation: `${2 * l} + ${2 * w}.`, transformedExpression: `${2 * l} + ${2 * w}` },
-          MAKE_10: { label: '(L+W) × 2', explanation: `Half perimeter = ${l + w}.`, transformedExpression: `${perim}` },
-          FRIENDLY_CHUNKS: { label: 'Outside Rim', explanation: `Perimeter = ${perim}.`, transformedExpression: `${perim}` },
-        },
-        diagnoseMisconception: () => 'confused-perimeter-and-area',
-      };
+        nextStepPrompt: `Half the perimeter is ${l + w} m. Subtract ${w} m.`,
+        hint: `${perim} ÷ 2 = ${l + w}, and ${l + w} − ${w} = ${l} m.`,
+        diagnoseMisconception: () => 'only-added-two-sides',
+      });
     },
-    detours: [perimeterAreaDetour],
   },
   {
-    id: 'g3-g-1',
-    title: 'Quadrilaterals & Equal Area Parts',
-    shortLabel: 'Quads & Area',
-    standardCode: '3.G.1 / 3.G.2',
-    description: 'Classify quadrilaterals (rhombuses, rectangles, squares) and express equal parts as unit fractions.',
-    tutorTip: 'Every square is a rectangle AND a rhombus AND a quadrilateral!',
+    id: '3.md.4-line-plots',
+    title: 'Measure & Plot Halves and Quarters',
+    shortLabel: 'Quarter Inches',
+    standardCode: '3.MD.B.4',
+    description: 'Generate measurement data by measuring lengths to halves and fourths of an inch.',
+    tutorTip: 'Each whole inch has 4 quarter-inches (4/4).',
+    detours: [
+      makeDetour(
+        '3.md.4-detour-ruler',
+        'misread-quarter-inch',
+        'Detour: Count Quarter-Inch Marks',
+        'Confused whole inches with quarter-inch segments',
+        'Convert each whole inch into 4 fourths.',
+        '3.MD.B.4',
+        () => {
+          const whole = randInt(2, 4);
+          return {
+            prompt: `A pencil measures ${whole} inches plus 2 quarter-inches. Total quarter-inches?`,
+            expression: `(${whole} × 4) + 2 = ?`,
+            answer: whole * 4 + 2,
+            distractors: [whole + 2, whole * 2 + 2, whole * 4],
+            minChoice: 1,
+            visualModel: 'measurement-ruler',
+            visualData: { subtype: 'ruler', unit: 'in', lengthValue: whole + 0.5 },
+            nextStepPrompt: `Each inch has 4 quarters.`,
+            hint: `${whole} × 4 + 2 = ${whole * 4 + 2}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const whole = randInt(2, 5);
+      const quarters = pickRandom([1, 2, 3]);
+      const totalQ = whole * 4 + quarters;
+      return makeProblem({
+        standardCode: '3.MD.B.4',
+        prompt: `A ribbon is ${whole} and ${quarters}/4 inches long. How many 1/4-inch segments long is it?`,
+        expression: `${whole} ${quarters}/4 = ?/4`,
+        answer: totalQ,
+        distractors: [whole + quarters, whole * 4, totalQ + 2],
+        minChoice: 1,
+        visualModel: 'measurement-ruler',
+        visualData: { subtype: 'ruler', unit: 'in', lengthValue: whole + quarters / 4 },
+        nextStepPrompt: `Multiply ${whole} × 4 and add ${quarters}.`,
+        hint: `${whole} × 4 + ${quarters} = ${totalQ}.`,
+        diagnoseMisconception: () => 'misread-quarter-inch',
+      });
+    },
+  },
+];
+
+// =============================================================================
+// 3.G — Geometry (6 nodes)
+// =============================================================================
+const gNodes: CurriculumNode[] = [
+  {
+    id: '3.g.1-shared-attributes',
+    title: 'Shared Polygon Attributes',
+    shortLabel: 'Polygon Sides',
+    standardCode: '3.G.A.1',
+    description: 'Understand that shapes in different categories may share attributes like 4 sides.',
+    tutorTip: 'Prefixes tell side counts: quad = 4, penta = 5, hexa = 6.',
+    detours: [
+      makeDetour(
+        '3.g.1-detour-sides',
+        'miscounted-polygon-sides',
+        'Detour: Count Sides Carefully',
+        'Misidentified polygon side count',
+        'Match polygon prefixes to their number of straight sides.',
+        '3.G.A.1',
+        () => ({
+          prompt: `Rectangles, squares, and rhombuses all share how many sides?`,
+          expression: `quadrilateral sides = ?`,
+          answer: 4,
+          distractors: [3, 5, 6],
+          minChoice: 3,
+          visualModel: 'shape-composer',
+          visualData: { subtype: 'shapes', shapeNames: ['rectangle', 'square', 'rhombus'] },
+          nextStepPrompt: `"Quad" means 4.`,
+          hint: `All quadrilaterals have 4 sides.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const shapes = [
+        { name: 'quadrilateral', sides: 4 },
+        { name: 'pentagon', sides: 5 },
+        { name: 'hexagon', sides: 6 },
+      ];
+      const s = pickRandom(shapes);
+      return makeProblem({
+        standardCode: '3.G.A.1',
+        prompt: `Any ${s.name} always has how many straight sides?`,
+        expression: `${s.name} → ? sides`,
+        answer: s.sides,
+        distractors: [3, s.sides + 1, s.sides - 1],
+        minChoice: 3,
+        visualModel: 'shape-composer',
+        visualData: { subtype: 'shapes', shapeNames: [s.name] },
+        nextStepPrompt: `Recall the prefix of ${s.name}.`,
+        hint: `A ${s.name} has ${s.sides} sides.`,
+        diagnoseMisconception: () => 'miscounted-polygon-sides',
+      });
+    },
+  },
+  {
+    id: '3.g.1-quadrilaterals',
+    title: 'Quadrilaterals & Right Angles',
+    shortLabel: 'Quadrilaterals',
+    standardCode: '3.G.A.1',
+    description: 'Identify quadrilaterals and count sides and right angles.',
+    tutorTip: 'Every quadrilateral has 4 sides and 4 vertices.',
+    detours: [
+      makeDetour(
+        '3.g.1-detour-angles',
+        'missed-right-angle-count',
+        'Detour: Square Corners = Right Angles',
+        'Miscounted right angles in a rectangle',
+        'Count all 4 square corners of a rectangle.',
+        '3.G.A.1',
+        () => ({
+          prompt: `How many right (square) corners does a rectangle have?`,
+          expression: `rectangle corners = ?`,
+          answer: 4,
+          distractors: [2, 3, 0],
+          minChoice: 0,
+          visualModel: 'shape-composer',
+          visualData: { subtype: 'shapes', shapeNames: ['rectangle'] },
+          nextStepPrompt: `Every corner of a rectangle is 90°.`,
+          hint: `A rectangle has 4 right angles.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const count = randInt(2, 5);
+      const ans = count * 4;
+      return makeProblem({
+        standardCode: '3.G.A.1',
+        prompt: `How many total sides do ${count} quadrilaterals have?`,
+        expression: `${count} × 4 = ?`,
+        answer: ans,
+        distractors: [count * 3, count + 4, ans + 4],
+        minChoice: 3,
+        visualModel: 'shape-composer',
+        visualData: { subtype: 'shapes', shapeNames: ['quadrilateral'] },
+        nextStepPrompt: `Multiply ${count} × 4 sides each.`,
+        hint: `${count} × 4 = ${ans} sides.`,
+        diagnoseMisconception: () => 'missed-right-angle-count',
+      });
+    },
+  },
+  {
+    id: '3.g.1-rhombus-rect-square',
+    title: 'Rhombuses, Rectangles & Squares',
+    shortLabel: 'Rhombus & Square',
+    standardCode: '3.G.A.1',
+    description: 'Compare subcategories of quadrilaterals by equal sides and right angles.',
+    tutorTip: 'A rhombus has 4 equal sides; a square is both a rhombus AND a rectangle!',
+    detours: [
+      makeDetour(
+        '3.g.1-detour-square',
+        'square-not-rectangle-myth',
+        'Detour: A Square IS a Rectangle & Rhombus',
+        'Thought a square cannot also be a rhombus or rectangle',
+        'Check the defining property of a rhombus: 4 equal sides.',
+        '3.G.A.1',
+        () => ({
+          prompt: `How many equal-length sides does every rhombus (including a square) have?`,
+          expression: `equal sides = ?`,
+          answer: 4,
+          distractors: [2, 3, 6],
+          minChoice: 1,
+          visualModel: 'shape-composer',
+          visualData: { subtype: 'shapes', shapeNames: ['rhombus', 'square'] },
+          nextStepPrompt: `All sides of a rhombus are equal.`,
+          hint: `4 equal sides.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const side = randInt(4, 9);
+      const perim = side * 4;
+      return makeProblem({
+        standardCode: '3.G.A.1',
+        prompt: `A rhombus has 4 equal sides. If one side is ${side} cm, what is its perimeter?`,
+        expression: `4 × ${side} cm = ?`,
+        answer: perim,
+        distractors: [side * 2, side + 4, perim + side],
+        minChoice: 4,
+        visualModel: 'shape-composer',
+        visualData: { subtype: 'shapes', shapeNames: ['rhombus'] },
+        nextStepPrompt: `Multiply 4 × ${side}.`,
+        hint: `4 × ${side} = ${perim} cm.`,
+        diagnoseMisconception: () => 'square-not-rectangle-myth',
+      });
+    },
+  },
+  {
+    id: '3.g.2-partition-equal-areas',
+    title: 'Partition Shapes into Equal Areas',
+    shortLabel: 'Equal Areas',
+    standardCode: '3.G.A.2',
+    description: 'Partition shapes into parts with equal areas.',
+    tutorTip: 'Equal-area partitioning means total area ÷ number of equal pieces.',
+    detours: [
+      makeDetour(
+        '3.g.2-detour-equal',
+        'unequal-parts-error',
+        'Detour: Every Part Must Have Equal Area',
+        'Did not divide total area equally among parts',
+        'Divide total area by the number of equal parts.',
+        '3.G.A.2',
+        () => {
+          const parts = pickRandom([4, 6, 8]);
+          const areaEach = randInt(2, 4);
+          return {
+            prompt: `A ${parts * areaEach} sq-unit rectangle is cut into ${parts} equal-area pieces. Area of 1 piece?`,
+            expression: `${parts * areaEach} ÷ ${parts} = ?`,
+            answer: areaEach,
+            distractors: [parts, parts * areaEach, areaEach + 1],
+            minChoice: 1,
+            visualModel: 'fraction-bar',
+            visualData: { numerator: 1, denominator: parts, shape: 'rectangle' },
+            nextStepPrompt: `Divide ${parts * areaEach} by ${parts}.`,
+            hint: `Each piece has area ${areaEach} sq units.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
       const parts = pickRandom([3, 4, 6, 8]);
-      return {
-        id: uid('prob'),
-        standardCode: '3.G.2',
-        prompt: `A rectangle is partitioned into ${parts} parts with EQUAL area. What fraction of the whole is 1 part?`,
-        expression: `1 of ${parts} equal-area parts = ?`,
-        answer: `1/${parts}`,
-        choices: [`1/${parts}`, `${parts}/1`, `1/${parts - 1}`, `2/${parts}`],
-        inputMode: 'choice',
+      const partArea = randInt(2, 5);
+      const totalArea = parts * partArea;
+      return makeProblem({
+        standardCode: '3.G.A.2',
+        prompt: `A shape with area ${totalArea} sq units is partitioned into ${parts} equal-area regions. Area of each region?`,
+        expression: `${totalArea} ÷ ${parts} = ?`,
+        answer: partArea,
+        distractors: [parts, totalArea - parts, partArea + 2],
+        minChoice: 1,
         visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar'],
         visualData: { numerator: 1, denominator: parts, shape: 'rectangle' },
-        nextStepPrompt: `1 equal part out of ${parts} total equal parts.`,
-        hint: `Each part has area 1/${parts} of the shape.`,
-        strategies: {
-          SPLIT: { label: 'Equal Areas', explanation: `${parts} equal parts.`, transformedExpression: `1/${parts}` },
-          MAKE_10: { label: 'Whole = 1', explanation: `${parts} × (1/${parts}) = 1.`, transformedExpression: `1/${parts}` },
-          FRIENDLY_CHUNKS: { label: 'Unit Fraction', explanation: `1/${parts}`, transformedExpression: `1/${parts}` },
-        },
-        diagnoseMisconception: () => 'bigger-denominator-bigger-fraction',
-      };
+        nextStepPrompt: `Divide ${totalArea} by ${parts}.`,
+        hint: `${totalArea} ÷ ${parts} = ${partArea} sq units.`,
+        diagnoseMisconception: () => 'unequal-parts-error',
+      });
     },
-    detours: [fractionCompareDetour],
+  },
+  {
+    id: '3.g.2-unit-fraction-area',
+    title: 'Area Parts as Unit Fractions',
+    shortLabel: 'Area Fractions',
+    standardCode: '3.G.A.2',
+    description: 'Express the area of each equal part as a unit fraction 1/b of the whole.',
+    tutorTip: 'Subtract painted parts from total equal parts to find unpainted parts.',
+    detours: [
+      makeDetour(
+        '3.g.2-detour-unit-area',
+        'wrong-unit-fraction-denom',
+        'Detour: Denominator = Number of Equal Pieces',
+        'Used wrong denominator for unit fraction of a shape',
+        'Count total equal pieces in the whole shape.',
+        '3.G.A.2',
+        () => {
+          const parts = pickRandom([4, 6, 8]);
+          return {
+            prompt: `A square is partitioned into ${parts} equal triangles. Each triangle is 1/? of the whole square.`,
+            expression: `1 / ?`,
+            answer: parts,
+            distractors: [1, parts - 1, parts * 2],
+            minChoice: 1,
+            visualModel: 'fraction-bar',
+            visualData: { numerator: 1, denominator: parts, shape: 'rectangle' },
+            nextStepPrompt: `Count all ${parts} equal parts.`,
+            hint: `Each piece is 1/${parts}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const parts = pickRandom([3, 4, 6, 8]);
+      const shaded = randInt(2, parts - 1);
+      const left = parts - shaded;
+      return makeProblem({
+        standardCode: '3.G.A.2',
+        prompt: `A rectangle is cut into ${parts} equal parts and ${shaded} parts are painted. How many 1/${parts} parts are unpainted?`,
+        expression: `${parts} − ${shaded} = ?`,
+        answer: left,
+        distractors: [shaded, parts, left + 1],
+        minChoice: 1,
+        visualModel: 'fraction-bar',
+        visualData: { numerator: shaded, denominator: parts, shape: 'rectangle' },
+        nextStepPrompt: `Subtract ${shaded} from ${parts}.`,
+        hint: `${parts} − ${shaded} = ${left} parts.`,
+        diagnoseMisconception: () => 'wrong-unit-fraction-denom',
+      });
+    },
+  },
+  {
+    id: '3.g.2-compose-decompose',
+    title: 'Compose Shapes from Equal Parts',
+    shortLabel: 'Compose Wholes',
+    standardCode: '3.G.A.2',
+    description: 'Combine equal fractional shapes to reconstruct 1 or more whole polygons.',
+    tutorTip: 'Group pieces into sets that make 1 whole.',
+    detours: [
+      makeDetour(
+        '3.g.2-detour-compose',
+        'miscounted-pieces-for-wholes',
+        'Detour: Count Parts Per Whole',
+        'Added instead of multiplying or dividing by parts per whole',
+        'Count how many equal pieces build 1 whole shape.',
+        '3.G.A.2',
+        () => {
+          const perWhole = pickRandom([3, 4, 6]);
+          const wholes = randInt(2, 3);
+          return {
+            prompt: `It takes ${perWhole} equal triangles to make 1 hexagon. How many triangles make ${wholes} hexagons?`,
+            expression: `${wholes} × ${perWhole} = ?`,
+            answer: perWhole * wholes,
+            distractors: [perWhole + wholes, perWhole, perWhole * wholes + 1],
+            minChoice: 1,
+            visualModel: 'shape-composer',
+            visualData: { subtype: 'shapes', shapeNames: ['hexagon', 'triangle'] },
+            nextStepPrompt: `Multiply ${wholes} × ${perWhole}.`,
+            hint: `${wholes} × ${perWhole} = ${perWhole * wholes}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const perWhole = pickRandom([2, 3, 4, 6]);
+      const wholes = randInt(2, 5);
+      const totalPieces = perWhole * wholes;
+      return makeProblem({
+        standardCode: '3.G.A.2',
+        prompt: `If 1 whole square is made of ${perWhole} equal strips, how many whole squares can you build from ${totalPieces} strips?`,
+        expression: `${totalPieces} ÷ ${perWhole} = ?`,
+        answer: wholes,
+        distractors: [totalPieces, perWhole, wholes + 1],
+        minChoice: 1,
+        visualModel: 'shape-composer',
+        visualData: { subtype: 'shapes', shapeNames: ['square'] },
+        nextStepPrompt: `Divide ${totalPieces} by ${perWhole}.`,
+        hint: `${totalPieces} ÷ ${perWhole} = ${wholes} wholes.`,
+        diagnoseMisconception: () => 'miscounted-pieces-for-wholes',
+      });
+    },
   },
 ];
 
@@ -985,35 +1773,42 @@ export const grade3Curriculum: GradeCurriculum = {
   label: 'Grade 3',
   shortLabel: 'G3',
   isActive: true,
-  statusNote: 'Active — MDE 3.OA, 3.NBT, 3.NF, 3.MD, 3.G',
+  statusNote: 'Full MDE Grade 3 curriculum: 5 domains, 31 progressive lessons with detours.',
   domains: [
     {
       id: '3.OA',
       code: '3.OA',
       name: 'Operations & Algebraic Thinking',
-      description: 'Equal groups, distributive breakdown (7×8), unknown-factor division, and 2-step problems.',
-      nodes: g3OaNodes,
+      description: 'Equal groups, division, properties of multiplication, and two-step word problems.',
+      nodes: oaNodes,
     },
     {
       id: '3.NBT',
       code: '3.NBT',
       name: 'Number & Operations in Base Ten',
-      description: 'Rounding to 10/100, ± within 1,000 via decomposition, and multiplying by multiples of 10.',
-      nodes: g3NbtNodes,
+      description: 'Rounding to 10/100, addition and subtraction within 1,000, and multiples of 10.',
+      nodes: nbtNodes,
     },
     {
       id: '3.NF',
       code: '3.NF',
-      name: 'Fractions as Numbers',
-      description: 'Unit fractions on number lines, equivalent fractions, and comparing same numerator/denominator.',
-      nodes: g3NfNodes,
+      name: 'Fractions',
+      description: 'Unit fractions, number lines, equivalent fractions, and comparing fractions.',
+      nodes: nfNodes,
     },
     {
-      id: '3.MD_G',
-      code: '3.MD / 3.G',
-      name: 'Measurement, Area, Perimeter & Geometry',
-      description: 'Elapsed time, mass/volume, scaled graphs, tiling area, rectilinear split, perimeter vs area, and quadrilaterals.',
-      nodes: g3MdGNodes,
+      id: '3.MD',
+      code: '3.MD',
+      name: 'Measurement & Data',
+      description: 'Elapsed time, liquid volume & mass, scaled graphs, area, perimeter, and line plots.',
+      nodes: mdNodes,
+    },
+    {
+      id: '3.G',
+      code: '3.G',
+      name: 'Geometry',
+      description: 'Polygon attributes, quadrilaterals, and partitioning shapes into equal unit-fraction areas.',
+      nodes: gNodes,
     },
   ],
 };

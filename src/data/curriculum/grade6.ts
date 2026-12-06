@@ -1,900 +1,1612 @@
-import { GradeCurriculum, CurriculumNode, DetourNode } from './types';
+import {
+  GradeCurriculum,
+  CurriculumNode,
+  DetourNode,
+  GeneratedProblem,
+  VisualModelType,
+  VisualPayload,
+} from './types';
 import { randInt, pickRandom, buildNumericChoices, uid } from './generators';
 
-const ratioDetour: DetourNode = {
-  id: 'g6-detour-ratio',
-  misconceptionId: 'additive-ratio-error',
-  title: 'Detour: Scale Tape Diagrams by Multiplying',
-  misconceptionLabel: 'Added a constant instead of multiplying both parts of the ratio',
-  description: 'Each box in a tape diagram holds the same value—multiply both quantities by the same factor.',
-  standardCode: '6.RP.3',
-  generateProblem: () => {
-    const a = randInt(2, 4);
-    const b = randInt(3, 5);
-    const k = randInt(2, 4);
-    const ans = b * k;
-    return {
-      id: uid('prob'),
-      standardCode: '6.RP.3',
-      prompt: `Ratio is ${a}:${b}. Multiply BOTH parts by ${k}! If ${a} becomes ${a * k}, what does ${b} become?`,
-      expression: `${a}:${b} = ${a * k}:?`,
-      answer: String(ans),
-      choices: buildNumericChoices(ans, [b + (a * k - a), ans + 1, ans - 1], 2),
-      inputMode: 'number',
-      visualModel: 'tape-diagram',
-      alternateVisuals: ['tape-diagram', 'balance-scale'],
-      visualData: { tapeA: { label: 'FIRST', parts: a, partValue: String(k) }, tapeB: { label: 'SECOND', parts: b, partValue: String(k) } },
-      nextStepPrompt: `Each box equals ${k}, so ${b} boxes = ${b} × ${k}.`,
-      hint: `${a} × ${k} = ${a * k}, so ${b} × ${k} = ${ans}.`,
-      strategies: {
-        SPLIT: { label: 'Tape Value', explanation: `Each box = ${k}.`, transformedExpression: `${b} × ${k}` },
-        MAKE_10: { label: 'Proportional', explanation: 'Multiply both sides equally.', transformedExpression: String(ans) },
-        FRIENDLY_CHUNKS: { label: 'Equivalent Ratio', explanation: `${a * k}:${ans}`, transformedExpression: String(ans) },
-      },
-    };
-  },
-};
+interface ProblemSpec {
+  standardCode: string;
+  prompt: string;
+  expression: string;
+  answer: number;
+  distractors: number[];
+  minChoice?: number;
+  visualModel: VisualModelType;
+  alternateVisuals?: VisualModelType[];
+  visualData: VisualPayload;
+  nextStepPrompt: string;
+  hint: string;
+  splitExpr?: string;
+  splitExp?: string;
+  make10Expr?: string;
+  make10Exp?: string;
+  chunksExpr?: string;
+  chunksExp?: string;
+  diagnoseMisconception?: (wrongAnswer: string) => string | null;
+}
 
-const negativeDetour: DetourNode = {
-  id: 'g6-detour-neg',
-  misconceptionId: 'negative-magnitude-flip',
-  title: 'Detour: Order vs. Absolute Value',
-  misconceptionLabel: 'Confused larger absolute value with a greater number on the negative side',
-  description: 'On the negative side, numbers closer to 0 are GREATER (warmer), even though their |absolute value| is smaller.',
-  standardCode: '6.NS.7',
-  generateProblem: () => {
-    const a = -randInt(2, 5);
-    const b = -randInt(8, 14);
-    return {
-      id: uid('prob'),
-      standardCode: '6.NS.7d',
-      prompt: `Which balance represents a LARGER debt (greater |absolute value|), and which is WARMER (${a}° vs ${b}°)? Compare ${a} and ${b}:`,
-      expression: `${a}  [ ? ]  ${b}`,
-      answer: '>',
-      choices: ['>', '<', '='],
-      inputMode: 'comparison',
-      visualModel: 'number-line',
-      alternateVisuals: ['number-line'],
-      visualData: { min: b - 2, max: 0, start: b, jumps: [a - b] },
-      nextStepPrompt: `${a} is further RIGHT (closer to 0) than ${b}.`,
-      hint: `${a} > ${b} (even though |${b}| > |${a}|).`,
-      strategies: {
-        SPLIT: { label: 'Right = Greater', explanation: `${a} is right of ${b}.`, transformedExpression: `${a} > ${b}` },
-        MAKE_10: { label: 'Zero Anchor', explanation: `${a} is closer to 0.`, transformedExpression: '>' },
-        FRIENDLY_CHUNKS: { label: 'Order', explanation: '>', transformedExpression: '>' },
+function makeProblem(spec: ProblemSpec): GeneratedProblem {
+  return {
+    id: uid('prob'),
+    standardCode: spec.standardCode,
+    prompt: spec.prompt,
+    expression: spec.expression,
+    answer: String(spec.answer),
+    choices: buildNumericChoices(spec.answer, spec.distractors, spec.minChoice ?? 0),
+    inputMode: 'choice',
+    visualModel: spec.visualModel,
+    alternateVisuals: spec.alternateVisuals ?? [spec.visualModel],
+    visualData: spec.visualData,
+    nextStepPrompt: spec.nextStepPrompt,
+    hint: spec.hint,
+    strategies: {
+      SPLIT: {
+        label: 'Decompose',
+        explanation: spec.splitExp ?? 'Break into simpler terms or shapes.',
+        transformedExpression: spec.splitExpr ?? spec.expression,
       },
-    };
-  },
-};
-
-const g6RpNodes: CurriculumNode[] = [
-  {
-    id: 'g6-rp-1',
-    title: 'Ratios & Tape Diagrams',
-    shortLabel: 'Tape Diagrams',
-    standardCode: '6.RP.1 / 6.RP.3',
-    description: 'Use ratio language and tape diagrams to model part-to-part and part-to-whole relationships.',
-    tutorTip: 'Find the value of ONE equal box in the tape diagram first!',
-    generateProblem: () => {
-      const a = randInt(2, 3);
-      const b = randInt(3, 5);
-      const boxVal = randInt(4, 7);
-      const total = (a + b) * boxVal;
-      return {
-        id: uid('prob'),
-        standardCode: '6.RP.3',
-        prompt: `The ratio of cyan to amber bots is ${a}:${b}. There are ${total} bots total. How many AMBER bots?`,
-        expression: `${a}:${b} (Total ${total}) → Amber = ?`,
-        answer: String(b * boxVal),
-        choices: buildNumericChoices(b * boxVal, [a * boxVal, boxVal, total], 2),
-        inputMode: 'number',
-        visualModel: 'tape-diagram',
-        alternateVisuals: ['tape-diagram'],
-        visualData: { tapeA: { label: 'CYAN', parts: a, partValue: '?' }, tapeB: { label: 'AMBER', parts: b, partValue: '?' } },
-        nextStepPrompt: `${a + b} total boxes = ${total}, so 1 box = ${boxVal}. Amber has ${b} boxes!`,
-        hint: `1 box = ${total} ÷ ${a + b} = ${boxVal}, so Amber = ${b} × ${boxVal} = ${b * boxVal}.`,
-        strategies: {
-          SPLIT: { label: 'Find 1 Box', explanation: `${total} ÷ ${a + b} = ${boxVal}.`, transformedExpression: `${b} × ${boxVal}` },
-          MAKE_10: { label: 'Total Parts', explanation: `${a} + ${b} = ${a + b} equal parts.`, transformedExpression: String(b * boxVal) },
-          FRIENDLY_CHUNKS: { label: 'Multiply', explanation: String(b * boxVal), transformedExpression: String(b * boxVal) },
-        },
-        diagnoseMisconception: () => 'additive-ratio-error',
-      };
+      MAKE_10: {
+        label: 'Benchmark 100%',
+        explanation: spec.make10Exp ?? 'Scale to 100% or unit rate 1.',
+        transformedExpression: spec.make10Expr ?? spec.expression,
+      },
+      FRIENDLY_CHUNKS: {
+        label: 'Friendly Chunks',
+        explanation: spec.chunksExp ?? 'Use equivalent ratios or inverse operations.',
+        transformedExpression: spec.chunksExpr ?? `${spec.answer}`,
+      },
     },
-    detours: [ratioDetour],
+    diagnoseMisconception: spec.diagnoseMisconception,
+  };
+}
+
+function makeDetour(
+  id: string,
+  misconceptionId: string,
+  title: string,
+  misconceptionLabel: string,
+  description: string,
+  standardCode: string,
+  fn: () => Omit<ProblemSpec, 'standardCode'>
+): DetourNode {
+  return {
+    id,
+    misconceptionId,
+    title,
+    misconceptionLabel,
+    description,
+    standardCode,
+    generateProblem: () => makeProblem({ standardCode, ...fn() }),
+  };
+}
+
+// =============================================================================
+// 6.RP — Ratios & Proportional Relationships (6 nodes)
+// =============================================================================
+const rpNodes: CurriculumNode[] = [
+  {
+    id: '6.rp.1-ratio-language',
+    title: 'Ratio Concepts & Language',
+    shortLabel: 'Ratios',
+    standardCode: '6.RP.A.1',
+    description: 'Understand the concept of a ratio and scale ratios multiplicatively.',
+    tutorTip: 'Equivalent ratios MULTIPLY both parts by the same number, never add!',
+    detours: [
+      makeDetour(
+        '6.rp.1-detour-scale',
+        'added-to-ratio-instead-of-multiplying',
+        'Detour: Scale Both Parts by the Same Factor',
+        'Added a constant to both parts of a ratio instead of multiplying',
+        'Multiply both parts of the ratio by the same scale factor.',
+        '6.RP.A.1',
+        () => {
+          const a = 2;
+          const b = 3;
+          const k = randInt(2, 4);
+          return {
+            prompt: `Red to blue tiles is ${a}:${b}. With ${a * k} red tiles, how many blue tiles?`,
+            expression: `${a}:${b} = ${a * k}:?`,
+            answer: b * k,
+            distractors: [b + (a * k - a), b + k, a * k],
+            minChoice: 1,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: 'Red', parts: a, partValue: String(k) }, tapeB: { label: 'Blue', parts: b, partValue: String(k) } },
+            nextStepPrompt: `Each part = ${k}. Multiply ${b} × ${k}.`,
+            hint: `${b} × ${k} = ${b * k}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const a = randInt(2, 5);
+      const b = randInt(3, 7);
+      const k = randInt(2, 5);
+      const ans = b * k;
+      return makeProblem({
+        standardCode: '6.RP.A.1',
+        prompt: `A recipe uses ${a} cups flour to ${b} cups milk. With ${a * k} cups flour, how many cups milk?`,
+        expression: `${a}:${b} = ${a * k}:?`,
+        answer: ans,
+        distractors: [b + (a * k - a), ans + b, Math.max(1, ans - b)],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: 'Flour', parts: a, partValue: String(k) }, tapeB: { label: 'Milk', parts: b, partValue: String(k) } },
+        nextStepPrompt: `Multiply both parts of ${a}:${b} by ${k}.`,
+        hint: `${b} × ${k} = ${ans} cups.`,
+        diagnoseMisconception: () => 'added-to-ratio-instead-of-multiplying',
+      });
+    },
   },
   {
-    id: 'g6-rp-2',
-    title: 'Unit Rates ($ per Item / mph)',
+    id: '6.rp.2-unit-rate',
+    title: 'Unit Rates',
     shortLabel: 'Unit Rates',
-    standardCode: '6.RP.2 / 6.RP.3b',
-    description: 'Compute unit rates a/b associated with a ratio and solve constant-speed problems.',
-    tutorTip: 'Divide total cost or distance by the number of units to find the rate for 1.',
+    standardCode: '6.RP.A.2',
+    description: 'Understand the concept of a unit rate a/b associated with a ratio a:b.',
+    tutorTip: 'Unit rate = total quantity ÷ number of units.',
+    detours: [
+      makeDetour(
+        '6.rp.2-detour-unit',
+        'inverted-unit-rate',
+        'Detour: Divide Total by Units',
+        'Inverted or subtracted instead of dividing total by units',
+        'Find the amount for 1 unit by dividing.',
+        '6.RP.A.2',
+        () => {
+          const hrs = randInt(3, 5);
+          const mph = randInt(40, 60);
+          const miles = hrs * mph;
+          return {
+            prompt: `A car travels ${miles} miles in ${hrs} hours. Miles per 1 hour?`,
+            expression: `${miles} ÷ ${hrs} = ?`,
+            answer: mph,
+            distractors: [miles - hrs, mph + 10, hrs],
+            minChoice: 10,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: `${miles} mi`, parts: hrs, partValue: '?' } },
+            nextStepPrompt: `Divide ${miles} ÷ ${hrs}.`,
+            hint: `${mph} mph.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const qty = randInt(4, 9);
-      const rate = randInt(4, 9);
-      const total = qty * rate;
-      return {
-        id: uid('prob'),
-        standardCode: '6.RP.2',
-        prompt: `You paid \$${total} for ${qty} game passes. What is the unit rate (\$ per 1 pass)?`,
-        expression: `\$${total} ÷ ${qty} = \$?`,
-        answer: String(rate),
-        choices: buildNumericChoices(rate, [total - qty, rate + 2, qty], 1),
-        inputMode: 'number',
-        visualModel: 'number-bond',
-        alternateVisuals: ['number-bond'],
-        visualData: { whole: total, partA: qty, partB: rate },
-        nextStepPrompt: `Divide ${total} by ${qty}.`,
-        hint: `${total} ÷ ${qty} = \$${rate}.`,
-        strategies: {
-          SPLIT: { label: 'Per 1 Unit', explanation: `${total} ÷ ${qty}.`, transformedExpression: String(rate) },
-          MAKE_10: { label: 'Check ×', explanation: `${qty} × ${rate} = ${total}.`, transformedExpression: String(rate) },
-          FRIENDLY_CHUNKS: { label: 'Unit Rate', explanation: String(rate), transformedExpression: String(rate) },
-        },
-        diagnoseMisconception: () => 'additive-ratio-error',
-      };
-    },
-    detours: [ratioDetour],
-  },
-  {
-    id: 'g6-rp-3',
-    title: 'Double Number Lines & Ratio Tables',
-    shortLabel: 'Double Line',
-    standardCode: '6.RP.3a',
-    description: 'Use double number lines and ratio tables to find missing equivalent values.',
-    tutorTip: 'Jump forward by the same unit rate on both lines!',
-    generateProblem: () => {
-      const hrs = randInt(2, 4);
-      const dist = hrs * 15;
-      const targetHrs = hrs * 3;
-      const ans = dist * 3;
-      return {
-        id: uid('prob'),
-        standardCode: '6.RP.3b',
-        prompt: `A bike travels ${dist} miles in ${hrs} hours. At that rate, how far in ${targetHrs} hours?`,
-        expression: `${dist} mi / ${hrs} hr = ? mi / ${targetHrs} hr`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [dist + (targetHrs - hrs), ans + 15, ans - 15], 10),
-        inputMode: 'number',
-        visualModel: 'number-line',
-        alternateVisuals: ['number-line', 'tape-diagram'],
-        visualData: { min: 0, max: ans + 10, start: 0, jumps: [dist, dist, dist] },
-        nextStepPrompt: `${hrs} × 3 = ${targetHrs}, so multiply ${dist} × 3!`,
-        hint: `${dist} × 3 = ${ans} miles.`,
-        strategies: {
-          SPLIT: { label: 'Scale ×3', explanation: `3 chunks of ${dist}.`, transformedExpression: `${dist} × 3` },
-          MAKE_10: { label: 'Unit Rate', explanation: `15 mph × ${targetHrs} hr.`, transformedExpression: String(ans) },
-          FRIENDLY_CHUNKS: { label: 'Jump Along Line', explanation: String(ans), transformedExpression: String(ans) },
-        },
-        diagnoseMisconception: () => 'additive-ratio-error',
-      };
-    },
-    detours: [ratioDetour],
-  },
-  {
-    id: 'g6-rp-4',
-    title: 'Benchmark Percents (10%, 5%, 1%)',
-    shortLabel: '10%/5%/1% %',
-    standardCode: '6.RP.3c',
-    description: 'Decompose percents into friendly 10%, 5%, and 1% chunks (e.g., 15% = 10% + 5%).',
-    tutorTip: '10% = ÷10; 5% = half of 10%; 1% = ÷100!',
-    generateProblem: () => {
-      const base = pickRandom([60, 80, 120, 200]);
-      const tenPct = base / 10;
-      const fivePct = tenPct / 2;
-      const ans = tenPct + fivePct;
-      return {
-        id: uid('prob'),
-        standardCode: '6.RP.3c',
-        prompt: `Use Benchmark Decomposition (15% = 10% + 5%) to find 15% of ${base}:`,
-        expression: `15% of ${base} = (10% + 5%) of ${base}`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [tenPct, fivePct, base - 15], 1),
-        inputMode: 'number',
-        visualModel: 'number-bond',
-        alternateVisuals: ['number-bond'],
-        visualData: { whole: ans, partA: tenPct, partB: fivePct },
-        nextStepPrompt: `10% of ${base} = ${tenPct}. Half of ${tenPct} = ${fivePct}. Add them!`,
-        hint: `${tenPct} + ${fivePct} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: '10% + 5%', explanation: `${tenPct} + ${fivePct}.`, transformedExpression: `${tenPct} + ${fivePct}` },
-          MAKE_10: { label: '10% Anchor', explanation: `${base} ÷ 10 = ${tenPct}.`, transformedExpression: String(ans) },
-          FRIENDLY_CHUNKS: { label: 'Half of 10%', explanation: `5% = ${fivePct}.`, transformedExpression: String(ans) },
-        },
-        diagnoseMisconception: () => 'additive-ratio-error',
-      };
-    },
-    detours: [ratioDetour],
-  },
-  {
-    id: 'g6-rp-5',
-    title: 'Find the Whole Given Part & %',
-    shortLabel: 'Find Whole %',
-    standardCode: '6.RP.3c',
-    description: 'Solve percent problems finding the 100% whole given a part and a benchmark percent (25%, 50%).',
-    tutorTip: '25% is 1/4 of the whole—so multiply the part by 4 to get 100%!',
-    generateProblem: () => {
-      const part = randInt(6, 18);
-      const whole = part * 4;
-      return {
-        id: uid('prob'),
-        standardCode: '6.RP.3c',
-        prompt: `25% of a battery's charge is ${part} minutes. How many minutes is a FULL 100% charge?`,
-        expression: `25% = ${part} → 100% = ?`,
-        answer: String(whole),
-        choices: buildNumericChoices(whole, [part * 2, part + 75, whole + 10], 10),
-        inputMode: 'number',
+      const qty = randInt(4, 8);
+      const priceEach = randInt(3, 9);
+      const total = qty * priceEach;
+      return makeProblem({
+        standardCode: '6.RP.A.2',
+        prompt: `${qty} notebooks cost \$${total}. What is the unit price per notebook?`,
+        expression: `\$${total} ÷ ${qty} = ?`,
+        answer: priceEach,
+        distractors: [total - qty, priceEach + 2, Math.max(1, priceEach - 1)],
+        minChoice: 1,
         visualModel: 'tape-diagram',
-        alternateVisuals: ['tape-diagram', 'fraction-bar'],
-        visualData: { tapeA: { label: '25% (1/4)', parts: 1, partValue: String(part) }, tapeB: { label: '100% (4/4)', parts: 4, partValue: String(part) } },
-        nextStepPrompt: `4 quarters of 25% make 100% → multiply ${part} × 4.`,
-        hint: `${part} × 4 = ${whole} minutes.`,
-        strategies: {
-          SPLIT: { label: '25% = 1/4', explanation: '4 chunks of 25% = 100%.', transformedExpression: `${part} × 4` },
-          MAKE_10: { label: '50% Double', explanation: `50% = ${part * 2}, 100% = ${whole}.`, transformedExpression: String(whole) },
-          FRIENDLY_CHUNKS: { label: 'Scale ×4', explanation: String(whole), transformedExpression: String(whole) },
-        },
-        diagnoseMisconception: () => 'additive-ratio-error',
-      };
+        visualData: { tapeA: { label: `\$${total}`, parts: qty, partValue: '?' } },
+        nextStepPrompt: `Divide \$${total} by ${qty}.`,
+        hint: `\$${priceEach} per notebook.`,
+        diagnoseMisconception: () => 'inverted-unit-rate',
+      });
     },
-    detours: [ratioDetour],
   },
   {
-    id: 'g6-rp-6',
-    title: 'Convert Measurement Units via Ratios',
-    shortLabel: 'Ratio Units',
-    standardCode: '6.RP.3d',
-    description: 'Use ratio reasoning to convert measurement units.',
-    tutorTip: 'Set up a unit ratio: 3 ft = 1 yd, 16 oz = 1 lb!',
+    id: '6.rp.3-ratio-tables',
+    title: 'Equivalent Ratio Tables',
+    shortLabel: 'Ratio Tables',
+    standardCode: '6.RP.A.3a',
+    description: 'Make tables of equivalent ratios and find missing values.',
+    tutorTip: 'Find the unit rate for 1, then multiply to reach the target column.',
+    detours: [
+      makeDetour(
+        '6.rp.3-detour-table',
+        'added-columns-instead-of-scaling',
+        'Detour: Find the Unit Rate First',
+        'Added horizontally instead of scaling proportionally',
+        'Find the value for 1 unit, then scale up.',
+        '6.RP.A.3a',
+        () => {
+          const unit = randInt(4, 7);
+          return {
+            prompt: `Ratio table: (2, ${2 * unit}), (4, ${4 * unit}), (5, ?). Find the missing value.`,
+            expression: `5 × ${unit} = ?`,
+            answer: 5 * unit,
+            distractors: [4 * unit + 1, 5 + unit, 6 * unit],
+            minChoice: 1,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: '5 units', parts: 5, partValue: String(unit) } },
+            nextStepPrompt: `1 unit = ${unit}. Multiply 5 × ${unit}.`,
+            hint: `${5 * unit}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const lbs = randInt(3, 7);
-      const oz = lbs * 16;
-      return {
-        id: uid('prob'),
-        standardCode: '6.RP.3d',
-        prompt: `1 pound (lb) = 16 ounces (oz). Convert ${lbs} lbs into ounces:`,
-        expression: `${lbs} lbs = ? oz`,
-        answer: String(oz),
-        choices: buildNumericChoices(oz, [lbs + 16, oz - 16, oz + 10], 10),
-        inputMode: 'number',
-        visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
-        visualData: { rows: lbs, cols: 16 },
-        nextStepPrompt: `Multiply ${lbs} × 16 = (${lbs} × 10) + (${lbs} × 6).`,
-        hint: `${lbs * 10} + ${lbs * 6} = ${oz} oz.`,
-        strategies: {
-          SPLIT: { label: 'Split 16 → 10+6', explanation: `(${lbs}×10) + (${lbs}×6).`, transformedExpression: `${lbs * 10} + ${lbs * 6}` },
-          MAKE_10: { label: '10s First', explanation: `${lbs} × 10 = ${lbs * 10}.`, transformedExpression: String(oz) },
-          FRIENDLY_CHUNKS: { label: 'Partial Products', explanation: String(oz), transformedExpression: String(oz) },
-        },
-        diagnoseMisconception: () => 'additive-ratio-error',
-      };
+      const unit = randInt(3, 8);
+      const x1 = 3;
+      const x2 = 7;
+      const y1 = x1 * unit;
+      const y2 = x2 * unit;
+      return makeProblem({
+        standardCode: '6.RP.A.3a',
+        prompt: `In an equivalent ratio table, ${x1} packs cost \$${y1}. How much do ${x2} packs cost?`,
+        expression: `${x1}:\$${y1} = ${x2}:?`,
+        answer: y2,
+        distractors: [y1 + (x2 - x1), y2 + unit, Math.max(1, y2 - unit)],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: `${x2} packs`, parts: x2, partValue: String(unit) } },
+        nextStepPrompt: `1 pack = \$${y1} ÷ ${x1} = \$${unit}. Multiply by ${x2}.`,
+        hint: `\$${y2}.`,
+        diagnoseMisconception: () => 'added-columns-instead-of-scaling',
+      });
     },
-    detours: [ratioDetour],
+  },
+  {
+    id: '6.rp.3-speed-rate',
+    title: 'Constant Speed & Rate Problems',
+    shortLabel: 'Speed & Rate',
+    standardCode: '6.RP.A.3b',
+    description: 'Solve unit rate problems including constant speed and unit pricing.',
+    tutorTip: 'Distance = Speed × Time; Time = Distance ÷ Speed.',
+    detours: [
+      makeDetour(
+        '6.rp.3-detour-speed',
+        'multiplied-instead-of-divided-rate',
+        'Detour: Time = Distance ÷ Speed',
+        'Subtracted or multiplied when solving for time',
+        'Divide total distance by constant speed.',
+        '6.RP.A.3b',
+        () => {
+          const speed = 50;
+          const hrs = randInt(3, 6);
+          const dist = speed * hrs;
+          return {
+            prompt: `At ${speed} mph, how many hours to drive ${dist} miles?`,
+            expression: `${dist} ÷ ${speed} = ? hr`,
+            answer: hrs,
+            distractors: [dist - speed, hrs + 1, Math.max(1, hrs - 1)],
+            minChoice: 1,
+            visualModel: 'number-line',
+            visualData: { min: 0, max: dist, start: 0, target: dist },
+            nextStepPrompt: `Divide ${dist} ÷ ${speed}.`,
+            hint: `${hrs} hours.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const speed = pickRandom([45, 55, 60, 65]);
+      const hrs = randInt(3, 6);
+      const dist = speed * hrs;
+      return makeProblem({
+        standardCode: '6.RP.A.3b',
+        prompt: `A train travels at ${speed} mph for ${hrs} hours. How many miles does it travel?`,
+        expression: `${speed} × ${hrs} = ?`,
+        answer: dist,
+        distractors: [speed + hrs, dist - speed, dist + speed],
+        minChoice: 10,
+        visualModel: 'number-line',
+        visualData: { min: 0, max: dist, start: 0, target: dist },
+        nextStepPrompt: `Multiply ${speed} × ${hrs}.`,
+        hint: `${dist} miles.`,
+        diagnoseMisconception: () => 'multiplied-instead-of-divided-rate',
+      });
+    },
+  },
+  {
+    id: '6.rp.3-percent-of-quantity',
+    title: 'Find a Percent of a Quantity',
+    shortLabel: 'Percent Of',
+    standardCode: '6.RP.A.3c',
+    description: 'Find a percent of a quantity as a rate per 100.',
+    tutorTip: 'Use 10% (divide by 10) or 25% (divide by 4) as friendly anchors!',
+    detours: [
+      makeDetour(
+        '6.rp.3-detour-pct',
+        'forgot-divide-by-100',
+        'Detour: 25% = 1/4',
+        'Subtracted percent or forgot to divide by 100',
+        'Convert 25% to 1/4 and divide the whole by 4.',
+        '6.RP.A.3c',
+        () => {
+          const whole = pickRandom([40, 60, 80]);
+          const ans = whole / 4;
+          return {
+            prompt: `Find 25% of ${whole}. (Hint: 25% = 1/4)`,
+            expression: `25% of ${whole} = ?`,
+            answer: ans,
+            distractors: [whole - 25, whole / 2, ans + 5],
+            minChoice: 1,
+            visualModel: 'fraction-bar',
+            visualData: { numerator: 1, denominator: 4, shape: 'rectangle' },
+            nextStepPrompt: `Divide ${whole} ÷ 4.`,
+            hint: `${ans}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const pct = pickRandom([10, 20, 25, 50, 75]);
+      const whole = pickRandom([40, 60, 80, 120]);
+      const ans = (pct * whole) / 100;
+      return makeProblem({
+        standardCode: '6.RP.A.3c',
+        prompt: `What is ${pct}% of ${whole}?`,
+        expression: `${pct}% × ${whole} = ?`,
+        answer: ans,
+        distractors: [whole - pct, ans + 10, Math.max(1, ans - 5)],
+        minChoice: 1,
+        visualModel: 'fraction-bar',
+        visualData: { numerator: pct / 5, denominator: 20, shape: 'rectangle' },
+        nextStepPrompt: `Find 10% (${whole / 10}) or use a fraction equivalent.`,
+        hint: `${ans}.`,
+        diagnoseMisconception: () => 'forgot-divide-by-100',
+      });
+    },
+  },
+  {
+    id: '6.rp.3-find-whole-from-percent',
+    title: 'Find the Whole Given a Percent',
+    shortLabel: 'Find Whole %',
+    standardCode: '6.RP.A.3c',
+    description: 'Solve problems involving finding the whole, given a part and the percent.',
+    tutorTip: 'Scale up from the given percent to 100%!',
+    detours: [
+      makeDetour(
+        '6.rp.3-detour-whole',
+        'took-percent-of-part-instead',
+        'Detour: Scale Up to 100%',
+        'Took a percent of the part instead of scaling up to 100%',
+        'Four 25% blocks make 100%, so multiply the part by 4.',
+        '6.RP.A.3c',
+        () => {
+          const part = randInt(6, 15);
+          return {
+            prompt: `${part} is 25% of what number?`,
+            expression: `25% → ${part}, 100% → ?`,
+            answer: part * 4,
+            distractors: [part * 2, part + 25, part * 5],
+            minChoice: 1,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: '100%', parts: 4, partValue: String(part) } },
+            nextStepPrompt: `Multiply ${part} × 4.`,
+            hint: `${part * 4}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const pct = pickRandom([20, 25, 50]);
+      const mult = 100 / pct;
+      const part = randInt(8, 25);
+      const whole = part * mult;
+      return makeProblem({
+        standardCode: '6.RP.A.3c',
+        prompt: `${part} students represent ${pct}% of the band. Total students (100%)?`,
+        expression: `${pct}% = ${part} → 100% = ?`,
+        answer: whole,
+        distractors: [part + pct, Math.floor((part * pct) / 100), whole + part],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: '100%', parts: mult, partValue: String(part) } },
+        nextStepPrompt: `${mult} groups of ${pct}% make 100%. Multiply ${part} × ${mult}.`,
+        hint: `${whole}.`,
+        diagnoseMisconception: () => 'took-percent-of-part-instead',
+      });
+    },
   },
 ];
 
-const g6NsNodes: CurriculumNode[] = [
+// =============================================================================
+// 6.NS — The Number System (6 nodes)
+// =============================================================================
+const nsNodes: CurriculumNode[] = [
   {
-    id: 'g6-ns-1',
-    title: 'Divide Fractions Visually',
-    shortLabel: 'Frac ÷ Frac',
-    standardCode: '6.NS.1',
-    description: 'Compute quotients of fractions using visual fraction models and multiplicative inverses.',
-    tutorTip: '(2/3) ÷ (1/6) asks: "How many 1/6ths fit inside 2/3 (= 4/6)?" → 4!',
+    id: '6.ns.1-divide-fractions',
+    title: 'Divide Fractions by Fractions',
+    shortLabel: 'Divide Frac',
+    standardCode: '6.NS.A.1',
+    description: 'Interpret and compute quotients of fractions.',
+    tutorTip: 'Multiply the first fraction by the reciprocal (flipped) of the divisor!',
+    detours: [
+      makeDetour(
+        '6.ns.1-detour-recip',
+        'forgot-to-invert-divisor',
+        'Detour: Multiply by Reciprocal',
+        'Multiplied without inverting the divisor',
+        'Flip the second fraction before multiplying.',
+        '6.NS.A.1',
+        () => ({
+          prompt: `How many 1/4s are in 3/4? (3/4 ÷ 1/4)`,
+          expression: `3/4 ÷ 1/4 = ?`,
+          answer: 3,
+          distractors: [1, 4, 12],
+          minChoice: 1,
+          visualModel: 'fraction-bar',
+          visualData: { numerator: 3, denominator: 4, shape: 'rectangle' },
+          nextStepPrompt: `(3/4) × (4/1) = ?`,
+          hint: `3.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      return {
-        id: uid('prob'),
-        standardCode: '6.NS.1',
-        prompt: 'How many 1/6-cup scoops fit inside 2/3 of a cup? (Hint: 2/3 = 4/6!)',
-        expression: `(2/3) ÷ (1/6) = ?`,
-        answer: '4',
-        choices: ['4', '2/18', '1/9', '6'],
-        inputMode: 'choice',
+      const cases = [
+        { n1: 3, d1: 4, n2: 1, d2: 8, ans: 6 },
+        { n1: 2, d1: 3, n2: 1, d2: 6, ans: 4 },
+        { n1: 5, d1: 6, n2: 1, d2: 6, ans: 5 },
+        { n1: 4, d1: 5, n2: 2, d2: 5, ans: 2 },
+      ];
+      const c = pickRandom(cases);
+      return makeProblem({
+        standardCode: '6.NS.A.1',
+        prompt: `Evaluate (${c.n1}/${c.d1}) ÷ (${c.n2}/${c.d2}).`,
+        expression: `(${c.n1}/${c.d1}) ÷ (${c.n2}/${c.d2}) = ?`,
+        answer: c.ans,
+        distractors: [c.ans + 2, Math.max(1, c.ans - 1), c.d1],
+        minChoice: 1,
         visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar'],
-        visualData: { numerator: 4, denominator: 6, shape: 'rectangle' },
-        nextStepPrompt: 'Rename 2/3 as 4/6, then divide 4 sixths by 1 sixth!',
-        hint: '4/6 ÷ 1/6 = 4 scoops.',
-        strategies: {
-          SPLIT: { label: 'Common Denom', explanation: '2/3 = 4/6 → 4 ÷ 1 = 4.', transformedExpression: '4' },
-          MAKE_10: { label: 'Invert & Multiply', explanation: '(2/3) × (6/1) = 12/3 = 4.', transformedExpression: '4' },
-          FRIENDLY_CHUNKS: { label: 'Count Pieces', explanation: '4', transformedExpression: '4' },
-        },
-        diagnoseMisconception: () => 'negative-magnitude-flip',
-      };
+        visualData: { numerator: c.n1, denominator: c.d1, shape: 'rectangle' },
+        nextStepPrompt: `Multiply (${c.n1}/${c.d1}) × (${c.d2}/${c.n2}).`,
+        hint: `${c.ans}.`,
+        diagnoseMisconception: () => 'forgot-to-invert-divisor',
+      });
     },
-    detours: [negativeDetour],
   },
   {
-    id: 'g6-ns-2',
-    title: 'Multi-Digit Decimal Fluency',
+    id: '6.ns.3-decimal-ops',
+    title: 'Multi-Digit Decimal Operations',
     shortLabel: 'Decimal Ops',
-    standardCode: '6.NS.3',
+    standardCode: '6.NS.B.3',
     description: 'Fluently add, subtract, multiply, and divide multi-digit decimals.',
-    tutorTip: 'Estimate with whole numbers first to place the decimal point accurately!',
+    tutorTip: 'Convert dollars to cents or estimate first to verify decimal placement.',
+    detours: [
+      makeDetour(
+        '6.ns.3-detour-dec',
+        'misplaced-decimal-point',
+        'Detour: Estimate to Check Decimal Place',
+        'Misplaced decimal point in decimal multiplication',
+        'Use repeated addition of tenths.',
+        '6.NS.B.3',
+        () => {
+          const a = randInt(2, 5);
+          const b = 15;
+          return {
+            prompt: `${a} × 1.5 = ? tenths (e.g., 4.5 = 45 tenths)`,
+            expression: `${a} × 15 tenths = ?`,
+            answer: a * b,
+            distractors: [a + b, a * 10 + 5, a * b + 10],
+            minChoice: 10,
+            visualModel: 'tape-diagram',
+            visualData: { tapeA: { label: 'Tenths', parts: a, partValue: '15' } },
+            nextStepPrompt: `Multiply ${a} × 15.`,
+            hint: `${a * b} tenths.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const a = 2.5;
-      const b = randInt(3, 7);
-      const ans = Number((a * b).toFixed(1));
-      return {
-        id: uid('prob'),
-        standardCode: '6.NS.3',
-        prompt: `Multiply ${a} × ${b} by splitting 2.5 into (2 + 0.5):`,
-        expression: `2.5 × ${b} = ?`,
-        answer: String(ans),
-        choices: [String(ans), String(ans * 10), String(2 * b + 0.5), String(ans + 1)],
-        inputMode: 'choice',
-        visualModel: 'number-bond',
-        alternateVisuals: ['number-bond'],
-        visualData: { whole: ans, partA: 2 * b, partB: 0.5 * b },
-        nextStepPrompt: `2 × ${b} = ${2 * b}, plus half of ${b} (${0.5 * b})!`,
-        hint: `${2 * b} + ${0.5 * b} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: '2 + 0.5 Split', explanation: `(2×${b}) + (0.5×${b}).`, transformedExpression: `${2 * b} + ${0.5 * b}` },
-          MAKE_10: { label: 'Quarter of 10', explanation: '2.5 × 4 = 10!', transformedExpression: String(ans) },
-          FRIENDLY_CHUNKS: { label: 'Combine', explanation: String(ans), transformedExpression: String(ans) },
-        },
-        diagnoseMisconception: () => 'negative-magnitude-flip',
-      };
+      const qty = randInt(4, 8);
+      const unitCents = pickRandom([125, 150, 225, 250]);
+      const ansCents = qty * unitCents;
+      return makeProblem({
+        standardCode: '6.NS.B.3',
+        prompt: `Multiply ${qty} × \$${(unitCents / 100).toFixed(2)} = ? cents total`,
+        expression: `${qty} × ${unitCents}¢ = ?¢`,
+        answer: ansCents,
+        distractors: [ansCents / 10, ansCents + 100, ansCents - 50],
+        minChoice: 10,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: 'Total ¢', parts: qty, partValue: String(unitCents) } },
+        nextStepPrompt: `Multiply ${qty} × ${unitCents}.`,
+        hint: `${ansCents}¢.`,
+        diagnoseMisconception: () => 'misplaced-decimal-point',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-ns-3',
-    title: 'GCF & Distributive Factoring',
-    shortLabel: 'GCF & Dist',
-    standardCode: '6.NS.4',
-    description: 'Find GCF of two numbers ≤100 and rewrite a + b as GCF(p + q).',
-    tutorTip: 'Pull out the largest common factor so the numbers inside ( ) share no common factor > 1.',
-    generateProblem: () => {
-      const gcf = pickRandom([4, 6, 8]);
-      const p = 3;
-      const q = 5;
-      const t1 = gcf * p;
-      const t2 = gcf * q;
-      return {
-        id: uid('prob'),
-        standardCode: '6.NS.4',
-        prompt: `Factor out the Greatest Common Factor (${gcf}) from ${t1} + ${t2}:`,
-        expression: `${t1} + ${t2} = ${gcf}(? + ${q})`,
-        answer: String(p),
-        choices: buildNumericChoices(p, [t1, gcf, p + 1], 1),
-        inputMode: 'number',
-        visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
-        visualData: { rows: gcf, cols: p + q },
-        nextStepPrompt: `${t1} ÷ ${gcf} = ?`,
-        hint: `${gcf}(${p} + ${q}) = ${t1} + ${t2}.`,
-        strategies: {
-          SPLIT: { label: `Divide by ${gcf}`, explanation: `${t1} ÷ ${gcf} = ${p}.`, transformedExpression: `${gcf}(${p} + ${q})` },
-          MAKE_10: { label: 'Distribute Back', explanation: `${gcf}×${p} = ${t1}.`, transformedExpression: String(p) },
-          FRIENDLY_CHUNKS: { label: 'GCF Factor', explanation: String(p), transformedExpression: String(p) },
-        },
-        diagnoseMisconception: () => 'negative-magnitude-flip',
-      };
-    },
-    detours: [],
-  },
-  {
-    id: 'g6-ns-4',
-    title: 'Least Common Multiple (LCM)',
-    shortLabel: 'LCM (≤12)',
-    standardCode: '6.NS.4',
-    description: 'Find the least common multiple of two whole numbers ≤12.',
-    tutorTip: 'Skip-count by the LARGER number until you hit a multiple of the smaller number!',
+    id: '6.ns.4-gcf-lcm',
+    title: 'GCF, LCM & Distributive Property',
+    shortLabel: 'GCF & LCM',
+    standardCode: '6.NS.B.4',
+    description: 'Find the greatest common factor (GCF) and least common multiple (LCM).',
+    tutorTip: 'GCF is the largest number that divides BOTH numbers evenly.',
+    detours: [
+      makeDetour(
+        '6.ns.4-detour-gcf',
+        'confused-gcf-and-lcm',
+        'Detour: GCF Divides Both; LCM Is a Multiple',
+        'Confused GCF with LCM',
+        'List factors of both numbers and pick the greatest common one.',
+        '6.NS.B.4',
+        () => ({
+          prompt: `Find the Greatest Common Factor (GCF) of 12 and 18.`,
+          expression: `GCF(12, 18) = ?`,
+          answer: 6,
+          distractors: [36, 3, 2],
+          minChoice: 1,
+          visualModel: 'array-grid',
+          visualData: { rows: 2, cols: 6 },
+          nextStepPrompt: `Largest factor dividing 12 and 18.`,
+          hint: `6 divides both 12 and 18.`,
+        })
+      ),
+    ],
     generateProblem: () => {
       const pairs = [
-        { a: 4, b: 6, lcm: 12 },
-        { a: 6, b: 8, lcm: 24 },
-        { a: 4, b: 10, lcm: 20 },
-        { a: 6, b: 9, lcm: 18 },
+        { a: 12, b: 16, gcf: 4, lcm: 48 },
+        { a: 15, b: 20, gcf: 5, lcm: 60 },
+        { a: 18, b: 24, gcf: 6, lcm: 72 },
+        { a: 14, b: 21, gcf: 7, lcm: 42 },
       ];
-      const item = pickRandom(pairs);
-      return {
-        id: uid('prob'),
-        standardCode: '6.NS.4',
-        prompt: `Find the Least Common Multiple (LCM) of ${item.a} and ${item.b}:`,
-        expression: `LCM(${item.a}, ${item.b}) = ?`,
-        answer: String(item.lcm),
-        choices: buildNumericChoices(item.lcm, [item.a * item.b, item.a + item.b, 2], 2),
-        inputMode: 'number',
-        visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: 0, max: item.lcm + 2, start: 0, jumps: Array(item.lcm / item.b).fill(item.b) },
-        nextStepPrompt: `List multiples of ${item.b}: ${item.b}, ${item.b * 2}... first one divisible by ${item.a}!`,
-        hint: `LCM(${item.a}, ${item.b}) = ${item.lcm}.`,
-        strategies: {
-          SPLIT: { label: `Skip by ${item.b}`, explanation: 'Find first shared landing spot.', transformedExpression: String(item.lcm) },
-          MAKE_10: { label: 'Check Smaller', explanation: `${item.lcm} ÷ ${item.a} = ${item.lcm / item.a}.`, transformedExpression: String(item.lcm) },
-          FRIENDLY_CHUNKS: { label: 'LCM', explanation: String(item.lcm), transformedExpression: String(item.lcm) },
-        },
-        diagnoseMisconception: () => 'negative-magnitude-flip',
-      };
+      const p = pickRandom(pairs);
+      return makeProblem({
+        standardCode: '6.NS.B.4',
+        prompt: `What is the Greatest Common Factor (GCF) of ${p.a} and ${p.b}?`,
+        expression: `GCF(${p.a}, ${p.b}) = ?`,
+        answer: p.gcf,
+        distractors: [p.lcm, p.gcf * 2, Math.max(1, p.gcf - 1)],
+        minChoice: 1,
+        visualModel: 'array-grid',
+        visualData: { rows: 2, cols: p.gcf },
+        nextStepPrompt: `Find the largest number dividing both ${p.a} and ${p.b}.`,
+        hint: `GCF = ${p.gcf}.`,
+        diagnoseMisconception: () => 'confused-gcf-and-lcm',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-ns-5',
-    title: 'Negative Numbers & Absolute Value',
-    shortLabel: 'Negatives & |x|',
-    standardCode: '6.NS.5 / 6.NS.7',
-    description: 'Order negative rational numbers and interpret |x| as distance from 0.',
-    tutorTip: '-3 > -7 because -3 is warmer/further right, while |-7| = 7 > |-3| = 3!',
+    id: '6.ns.5-integers-direction',
+    title: 'Positive & Negative Integers',
+    shortLabel: 'Integers',
+    standardCode: '6.NS.C.5',
+    description: 'Understand positive and negative numbers describing opposite directions.',
+    tutorTip: 'Moving UP or RIGHT from a negative number passes through 0 first.',
+    detours: [
+      makeDetour(
+        '6.ns.5-detour-sign',
+        'ignored-negative-direction',
+        'Detour: Below Zero = Negative',
+        'Ignored the negative sign of the starting elevation',
+        'Jump from the negative start to 0 first, then continue positive.',
+        '6.NS.C.5',
+        () => ({
+          prompt: `Temperature is -3°F and rises by 8°F. New temperature?`,
+          expression: `-3 + 8 = ?`,
+          answer: 5,
+          distractors: [-11, 7, 11],
+          minChoice: -15,
+          visualModel: 'number-line',
+          visualData: { min: -6, max: 8, start: -3, target: 5 },
+          nextStepPrompt: `3 units up reaches 0, then 5 more reaches 5.`,
+          hint: `5°F.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      const a = -randInt(2, 5);
-      const b = -randInt(7, 12);
-      return {
-        id: uid('prob'),
-        standardCode: '6.NS.7a',
-        prompt: `Compare ${a}°C and ${b}°C on the number line:`,
-        expression: `${a}  [ ? ]  ${b}`,
-        answer: '>',
-        choices: ['>', '<', '='],
-        inputMode: 'comparison',
+      const start = -randInt(2, 6);
+      const rise = randInt(7, 12);
+      const ans = start + rise;
+      return makeProblem({
+        standardCode: '6.NS.C.5',
+        prompt: `An elevator starts at floor ${start} and goes UP ${rise} floors. Which floor is it on now?`,
+        expression: `${start} + ${rise} = ?`,
+        answer: ans,
+        distractors: [Math.abs(start) + rise, rise, ans - 2],
+        minChoice: -10,
         visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: b - 2, max: 0, start: b, jumps: [a - b] },
-        nextStepPrompt: 'Which temperature is warmer (further right toward 0)?',
-        hint: `${a} > ${b}.`,
-        strategies: {
-          SPLIT: { label: 'Number Line', explanation: `${a} is right of ${b}.`, transformedExpression: '>' },
-          MAKE_10: { label: 'Zero Anchor', explanation: `${a} is closer to 0.`, transformedExpression: '>' },
-          FRIENDLY_CHUNKS: { label: 'Compare', explanation: '>', transformedExpression: '>' },
-        },
-        diagnoseMisconception: () => 'negative-magnitude-flip',
-      };
+        visualData: { min: -8, max: 10, start, target: ans },
+        nextStepPrompt: `Use ${Math.abs(start)} floors to reach 0, then add the rest.`,
+        hint: `Floor ${ans}.`,
+        diagnoseMisconception: () => 'ignored-negative-direction',
+      });
     },
-    detours: [negativeDetour],
   },
   {
-    id: 'g6-ns-6',
-    title: 'All 4 Quadrants & Reflections',
+    id: '6.ns.7-absolute-value',
+    title: 'Absolute Value & Ordering Rationals',
+    shortLabel: 'Absolute Value',
+    standardCode: '6.NS.C.7',
+    description: 'Understand absolute value as distance from 0 on the number line.',
+    tutorTip: 'Absolute value |x| is ALWAYS non-negative because distance is >= 0.',
+    detours: [
+      makeDetour(
+        '6.ns.7-detour-abs',
+        'kept-negative-sign-in-abs',
+        'Detour: Distance Is Always Non-Negative',
+        'Kept a negative sign on an absolute value',
+        'Measure distance from 0 regardless of left/right direction.',
+        '6.NS.C.7',
+        () => {
+          const n = randInt(4, 12);
+          return {
+            prompt: `What is |-${n}| (distance from -${n} to 0)?`,
+            expression: `|-${n}| = ?`,
+            answer: n,
+            distractors: [0, n - 1, n + 1],
+            minChoice: 0,
+            visualModel: 'number-line',
+            visualData: { min: -n - 2, max: n + 2, start: -n, target: 0 },
+            nextStepPrompt: `Count units from -${n} to 0.`,
+            hint: `${n}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const depth = randInt(12, 35);
+      const elev = randInt(5, 11);
+      return makeProblem({
+        standardCode: '6.NS.C.7',
+        prompt: `A diver is at -${depth} ft and a gull is at +${elev} ft. Which has a GREATER distance from 0 ft? Enter that distance.`,
+        expression: `max(|-${depth}|, |${elev}|) = ?`,
+        answer: depth,
+        distractors: [elev, depth - elev, depth + elev],
+        minChoice: 1,
+        visualModel: 'number-line',
+        visualData: { min: -depth, max: elev + 5, start: -depth, target: 0 },
+        nextStepPrompt: `Compare |-${depth}| and |${elev}|.`,
+        hint: `${depth} ft.`,
+        diagnoseMisconception: () => 'kept-negative-sign-in-abs',
+      });
+    },
+  },
+  {
+    id: '6.ns.8-four-quadrants',
+    title: 'Distance Across 4 Quadrants',
     shortLabel: '4 Quadrants',
-    standardCode: '6.NS.6 / 6.NS.8',
-    description: 'Plot ordered pairs in all 4 quadrants and reflect points across axes.',
-    tutorTip: 'Reflecting across the y-axis flips the sign of x; across the x-axis flips the sign of y!',
+    standardCode: '6.NS.C.8',
+    description: 'Graph points in all four quadrants and find horizontal/vertical distances.',
+    tutorTip: 'When points are on opposite sides of an axis, ADD their absolute distances to the axis!',
+    detours: [
+      makeDetour(
+        '6.ns.8-detour-dist',
+        'subtracted-instead-of-adding-abs',
+        'Detour: Add Distances Across Quadrants',
+        'Subtracted absolute values instead of adding when crossing an axis',
+        'Count from -3 to 0 (3 units), plus 0 to 4 (4 units).',
+        '6.NS.C.8',
+        () => ({
+          prompt: `Find the distance between (-3, 2) and (4, 2).`,
+          expression: `|-3| + |4| = ?`,
+          answer: 7,
+          distractors: [1, 5, 12],
+          minChoice: 1,
+          visualModel: 'number-line',
+          visualData: { min: -5, max: 6, start: -3, target: 4 },
+          nextStepPrompt: `Add 3 + 4.`,
+          hint: `7 units.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      const x = randInt(2, 6);
-      const y = randInt(2, 6);
-      return {
-        id: uid('prob'),
-        standardCode: '6.NS.6b',
-        prompt: `Reflect (${x}, ${y}) across the Y-AXIS! Which coordinate changes sign?`,
-        expression: `Reflect (${x}, ${y}) across y-axis → ?`,
-        answer: `(-${x}, ${y})`,
-        choices: [`(-${x}, ${y})`, `(${x}, -${y})`, `(-${x}, -${y})`, `(${y}, ${x})`],
-        inputMode: 'choice',
-        visualModel: 'coordinate-plane',
-        alternateVisuals: ['coordinate-plane'],
-        visualData: { points: [{ x, y, label: `(${x},${y})` }, { x: -x, y, label: `(-${x},${y})` }] },
-        nextStepPrompt: 'Crossing the vertical y-axis flips horizontal x from + to − (y stays the same).',
-        hint: `Across y-axis: (${x}, ${y}) → (-${x}, ${y}).`,
-        strategies: {
-          SPLIT: { label: 'Flip X Sign', explanation: 'Left of y-axis means negative x.', transformedExpression: `(-${x}, ${y})` },
-          MAKE_10: { label: 'Keep Y Same', explanation: `Height stays +${y}.`, transformedExpression: `(-${x}, ${y})` },
-          FRIENDLY_CHUNKS: { label: 'Reflection', explanation: `(-${x}, ${y})`, transformedExpression: `(-${x}, ${y})` },
-        },
-        diagnoseMisconception: () => 'negative-magnitude-flip',
-      };
+      const a = -randInt(2, 6);
+      const b = randInt(2, 7);
+      const dist = Math.abs(a) + b;
+      return makeProblem({
+        standardCode: '6.NS.C.8',
+        prompt: `What is the distance between (${a}, 5) and (${b}, 5)?`,
+        expression: `|${a}| + |${b}| = ?`,
+        answer: dist,
+        distractors: [Math.abs(b + a), Math.abs(a), b],
+        minChoice: 1,
+        visualModel: 'number-line',
+        visualData: { min: -8, max: 8, start: a, target: b },
+        nextStepPrompt: `Add |${a}| + |${b}| across the y-axis.`,
+        hint: `${dist} units.`,
+        diagnoseMisconception: () => 'subtracted-instead-of-adding-abs',
+      });
     },
-    detours: [negativeDetour],
   },
 ];
 
-const g6EeNodes: CurriculumNode[] = [
+// =============================================================================
+// 6.EE — Expressions & Equations (6 nodes)
+// =============================================================================
+const eeNodes: CurriculumNode[] = [
   {
-    id: 'g6-ee-1',
+    id: '6.ee.1-exponents',
     title: 'Whole-Number Exponents',
     shortLabel: 'Exponents',
-    standardCode: '6.EE.1',
-    description: 'Write and evaluate numerical expressions with whole-number exponents.',
-    tutorTip: 'Base^Exponent = repeated multiplication of the base!',
+    standardCode: '6.EE.A.1',
+    description: 'Write and evaluate numerical expressions involving whole-number exponents.',
+    tutorTip: 'b^e means multiply b by itself e times — NEVER b × e!',
+    detours: [
+      makeDetour(
+        '6.ee.1-detour-exp',
+        'multiplied-base-by-exponent',
+        'Detour: Exponent = Repeated Multiplication',
+        'Multiplied base × exponent instead of repeated multiplication',
+        'Expand b³ as b × b × b.',
+        '6.EE.A.1',
+        () => {
+          const base = randInt(2, 4);
+          const ans = base ** 3;
+          return {
+            prompt: `Evaluate ${base}³ (${base} × ${base} × ${base}).`,
+            expression: `${base}³ = ?`,
+            answer: ans,
+            distractors: [base * 3, base + 3, base * base],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: base, cols: base },
+            nextStepPrompt: `Multiply ${base} × ${base} = ${base * base}, then × ${base}.`,
+            hint: `${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const base = pickRandom([2, 3, 4, 5]);
-      const exp = base === 2 ? randInt(3, 4) : randInt(2, 3);
-      const ans = Math.pow(base, exp);
-      return {
-        id: uid('prob'),
-        standardCode: '6.EE.1',
-        prompt: `Evaluate ${base}^${exp} (NOT ${base} × ${exp}!):`,
-        expression: `${base}^${exp} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [base * exp, ans + base, ans - base], 2),
-        inputMode: 'number',
-        visualModel: 'number-bond',
-        alternateVisuals: ['number-bond'],
-        visualData: { whole: ans, partA: base, partB: Math.pow(base, exp - 1) },
-        nextStepPrompt: Array(exp).fill(base).join(' × '),
-        hint: `${Array(exp).fill(base).join(' × ')} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Expand', explanation: Array(exp).fill(base).join(' × '), transformedExpression: String(ans) },
-          MAKE_10: { label: 'Step ×', explanation: `${base} × ${base} = ${base * base}...`, transformedExpression: String(ans) },
-          FRIENDLY_CHUNKS: { label: 'Power', explanation: String(ans), transformedExpression: String(ans) },
-        },
+      const cases = [
+        { b: 2, e: 4, ans: 16 },
+        { b: 3, e: 3, ans: 27 },
+        { b: 4, e: 3, ans: 64 },
+        { b: 5, e: 3, ans: 125 },
+      ];
+      const c = pickRandom(cases);
+      return makeProblem({
+        standardCode: '6.EE.A.1',
+        prompt: `Evaluate ${c.b}^${c.e}.`,
+        expression: `${c.b}^${c.e} = ?`,
+        answer: c.ans,
+        distractors: [c.b * c.e, c.b ** 2, c.ans + c.b],
+        minChoice: 1,
+        visualModel: 'array-grid',
+        visualData: { rows: c.b, cols: c.b },
+        nextStepPrompt: `Multiply ${c.b} together ${c.e} times.`,
+        hint: `${c.ans}.`,
         diagnoseMisconception: () => 'multiplied-base-by-exponent',
-      };
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-ee-2',
-    title: 'Parts of an Expression & Evaluate',
-    shortLabel: 'Eval & Terms',
-    standardCode: '6.EE.2',
-    description: 'Identify coefficients, terms, and evaluate expressions at given variable values.',
-    tutorTip: 'Substitute the number in parentheses, then multiply before adding.',
+    id: '6.ee.2-evaluate-variables',
+    title: 'Evaluate Algebraic Expressions',
+    shortLabel: 'Evaluate Expr',
+    standardCode: '6.EE.A.2c',
+    description: 'Evaluate expressions at specific values of their variables.',
+    tutorTip: 'Remember that 3n means 3 × n, not putting digits side-by-side.',
+    detours: [
+      makeDetour(
+        '6.ee.2-detour-sub',
+        'concatenated-instead-of-multiplied',
+        'Detour: 3x Means 3 × x',
+        'Concatenated coefficient and variable instead of multiplying',
+        'Substitute x inside parentheses: 3(x) + k.',
+        '6.EE.A.2c',
+        () => {
+          const x = randInt(3, 7);
+          const c = randInt(2, 5);
+          const k = randInt(2, 6);
+          const ans = c * x + k;
+          return {
+            prompt: `Evaluate ${c}x + ${k} when x = ${x}.`,
+            expression: `${c}(${x}) + ${k} = ?`,
+            answer: ans,
+            distractors: [c * 10 + x + k, c + x + k, ans + c],
+            minChoice: 1,
+            visualModel: 'algebra-tiles',
+            visualData: { algebraTerms: [{ coeff: c, label: 'x' }, { coeff: k, label: '1' }] },
+            nextStepPrompt: `Multiply ${c} × ${x}, then add ${k}.`,
+            hint: `${ans}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const x = randInt(3, 7);
-      const k = randInt(2, 5);
-      const c = randInt(2, 8);
-      const ans = k * x + c;
-      return {
-        id: uid('prob'),
-        standardCode: '6.EE.2c',
-        prompt: `Evaluate ${k}x + ${c} when x = ${x}:`,
-        expression: `${k}(${x}) + ${c} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [k + x + c, k * (x + c), ans + 2], 5),
-        inputMode: 'number',
-        visualModel: 'algebra-tiles',
-        alternateVisuals: ['algebra-tiles'],
-        visualData: { algebraTerms: [{ coeff: k, label: `(${x})` }, { coeff: c, label: '1' }] },
-        nextStepPrompt: `${k} × ${x} = ${k * x}, then + ${c}.`,
-        hint: `${k * x} + ${c} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Substitute', explanation: `${k}(${x}) + ${c}.`, transformedExpression: `${k * x} + ${c}` },
-          MAKE_10: { label: 'Order of Ops', explanation: 'Multiply before add.', transformedExpression: String(ans) },
-          FRIENDLY_CHUNKS: { label: 'Result', explanation: String(ans), transformedExpression: String(ans) },
-        },
-        diagnoseMisconception: () => 'multiplied-base-by-exponent',
-      };
-    },
-    detours: [],
-  },
-  {
-    id: 'g6-ee-3',
-    title: 'Distributive Property Expressions',
-    shortLabel: 'Distribute',
-    standardCode: '6.EE.3 / 6.EE.4',
-    description: 'Apply the distributive property to produce equivalent expressions.',
-    tutorTip: 'Multiply the outside factor by EVERY term inside the parentheses.',
-    generateProblem: () => {
-      const k = randInt(2, 5);
-      const a = randInt(2, 6);
-      const ans = `${k * a} + ${k}x`;
-      return {
-        id: uid('prob'),
-        standardCode: '6.EE.3',
-        prompt: `Expand ${k}(${a} + x):`,
-        expression: `${k}(${a} + x) = ?`,
+      const x = randInt(3, 8);
+      const a = randInt(2, 5);
+      const b = randInt(4, 9);
+      const ans = a * x + b;
+      return makeProblem({
+        standardCode: '6.EE.A.2c',
+        prompt: `Evaluate ${a}n + ${b} when n = ${x}.`,
+        expression: `${a}(${x}) + ${b} = ?`,
         answer: ans,
-        choices: [ans, `${k * a} + x`, `${k + a} + ${k}x`, `${k * a}x`],
-        inputMode: 'choice',
+        distractors: [a * 10 + x + b, a + x + b, ans - a],
+        minChoice: 1,
         visualModel: 'algebra-tiles',
-        alternateVisuals: ['algebra-tiles', 'array-grid'],
-        visualData: { algebraTerms: [{ coeff: k, label: 'x' }, { coeff: k * a, label: '1' }] },
-        nextStepPrompt: `${k} × ${a} AND ${k} × x!`,
-        hint: `${k * a} + ${k}x.`,
-        strategies: {
-          SPLIT: { label: 'Distribute Both', explanation: `(${k}×${a}) + (${k}×x).`, transformedExpression: ans },
-          MAKE_10: { label: 'Area Model', explanation: `Width ${k}, parts ${a} & x.`, transformedExpression: ans },
-          FRIENDLY_CHUNKS: { label: 'Expand', explanation: ans, transformedExpression: ans },
-        },
-        diagnoseMisconception: () => 'forgot-to-distribute-second-term',
-      };
+        visualData: { algebraTerms: [{ coeff: a, label: 'n' }, { coeff: b, label: '1' }] },
+        nextStepPrompt: `Replace n with ${x}: (${a} × ${x}) + ${b}.`,
+        hint: `${ans}.`,
+        diagnoseMisconception: () => 'concatenated-instead-of-multiplied',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-ee-4',
-    title: '1-Step Equations (x + p = q)',
-    shortLabel: 'x + p = q',
-    standardCode: '6.EE.7',
-    description: 'Solve x + p = q using inverse subtraction on a balance scale.',
-    tutorTip: 'Subtract p from both sides to keep the scale level!',
+    id: '6.ee.3-equivalent-expressions',
+    title: 'Equivalent Expressions & Distributive Property',
+    shortLabel: 'Distribute',
+    standardCode: '6.EE.A.3',
+    description: 'Apply properties of operations to generate equivalent expressions.',
+    tutorTip: 'Multiply the outside factor by EVERY term inside the parentheses!',
+    detours: [
+      makeDetour(
+        '6.ee.3-detour-dist',
+        'forgot-distribute-to-second-term',
+        'Detour: Distribute to Every Term',
+        'Forgot to multiply the second term inside parentheses',
+        'Multiply k by both x and the constant.',
+        '6.EE.A.3',
+        () => {
+          const k = randInt(2, 4);
+          const c = randInt(2, 5);
+          return {
+            prompt: `Expand ${k}(x + ${c}) = ${k}x + ?. What is the constant term?`,
+            expression: `${k}(x + ${c}) = ${k}x + ?`,
+            answer: k * c,
+            distractors: [c, k + c, k * c + 1],
+            minChoice: 1,
+            visualModel: 'algebra-tiles',
+            visualData: { algebraTerms: [{ coeff: k, label: 'x' }, { coeff: k * c, label: '1' }] },
+            nextStepPrompt: `Multiply ${k} × ${c}.`,
+            hint: `${k * c}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const x = randInt(5, 16);
-      const p = randInt(4, 12);
+      const k = randInt(3, 6);
+      const b = randInt(2, 7);
+      const ans = k * b;
+      return makeProblem({
+        standardCode: '6.EE.A.3',
+        prompt: `Use the distributive property: ${k}(2x + ${b}) = ${2 * k}x + ?. Find the missing number.`,
+        expression: `${k}(2x + ${b}) = ${2 * k}x + ?`,
+        answer: ans,
+        distractors: [b, k + b, ans + k],
+        minChoice: 1,
+        visualModel: 'algebra-tiles',
+        visualData: { algebraTerms: [{ coeff: 2 * k, label: 'x' }, { coeff: ans, label: '1' }] },
+        nextStepPrompt: `Multiply ${k} × ${b}.`,
+        hint: `${ans}.`,
+        diagnoseMisconception: () => 'forgot-distribute-to-second-term',
+      });
+    },
+  },
+  {
+    id: '6.ee.6-write-equations',
+    title: 'Solve One-Step Equations (+ / −)',
+    shortLabel: 'Solve x + p = q',
+    standardCode: '6.EE.B.7',
+    description: 'Write and solve equations of the form x + p = q.',
+    tutorTip: 'Keep the balance scale level by doing the inverse operation to both sides.',
+    detours: [
+      makeDetour(
+        '6.ee.6-detour-add',
+        'added-instead-of-subtracted',
+        'Detour: Inverse Operation',
+        'Added p instead of subtracting p from both sides',
+        'Subtract p from q to isolate x.',
+        '6.EE.B.7',
+        () => {
+          const p = randInt(5, 12);
+          const x = randInt(6, 15);
+          const q = x + p;
+          return {
+            prompt: `Solve for x: x + ${p} = ${q}`,
+            expression: `x + ${p} = ${q}`,
+            answer: x,
+            distractors: [q + p, x + 2, Math.max(1, x - 2)],
+            minChoice: 1,
+            visualModel: 'balance-scale',
+            visualData: { a: p, target: q },
+            nextStepPrompt: `Subtract ${p} from ${q}.`,
+            hint: `x = ${x}.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const p = randInt(7, 18);
+      const x = randInt(8, 25);
       const q = x + p;
-      return {
-        id: uid('prob'),
-        standardCode: '6.EE.7',
-        prompt: `Balance the scale! Solve x + ${p} = ${q}:`,
-        expression: `x + ${p} = ${q} → x = ?`,
-        answer: String(x),
-        choices: buildNumericChoices(x, [q + p, x + 1, x - 1], 1),
-        inputMode: 'number',
+      return makeProblem({
+        standardCode: '6.EE.B.7',
+        prompt: `Solve for x: x + ${p} = ${q}`,
+        expression: `x + ${p} = ${q}`,
+        answer: x,
+        distractors: [q + p, x + 3, Math.max(1, x - 3)],
+        minChoice: 1,
         visualModel: 'balance-scale',
-        alternateVisuals: ['balance-scale'],
-        visualData: { comparisonItems: { leftLabel: `x + ${p}`, leftVal: q, rightLabel: String(q), rightVal: q } },
-        nextStepPrompt: `${q} - ${p} = ?`,
-        hint: `x = ${q} - ${p} = ${x}.`,
-        strategies: {
-          SPLIT: { label: 'Inverse −', explanation: `Subtract ${p} from both sides.`, transformedExpression: `${q} - ${p}` },
-          MAKE_10: { label: 'Check', explanation: `${x} + ${p} = ${q}.`, transformedExpression: String(x) },
-          FRIENDLY_CHUNKS: { label: 'Solve', explanation: String(x), transformedExpression: String(x) },
-        },
+        visualData: { a: p, target: q },
+        nextStepPrompt: `Subtract ${p} from both sides.`,
+        hint: `x = ${x}.`,
         diagnoseMisconception: () => 'added-instead-of-subtracted',
-      };
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-ee-5',
-    title: '1-Step Equations (px = q)',
-    shortLabel: 'px = q',
-    standardCode: '6.EE.7',
-    description: 'Solve px = q by dividing both sides by p.',
-    tutorTip: 'Divide both sides by the coefficient p!',
+    id: '6.ee.7-solve-mult-eq',
+    title: 'Solve One-Step Equations (px = q)',
+    shortLabel: 'Solve px = q',
+    standardCode: '6.EE.B.7',
+    description: 'Solve equations of the form px = q for nonnegative rational numbers.',
+    tutorTip: 'Divide both sides by the coefficient p.',
+    detours: [
+      makeDetour(
+        '6.ee.7-detour-mult',
+        'subtracted-coefficient-instead-of-dividing',
+        'Detour: Divide by the Coefficient',
+        'Subtracted p from q instead of dividing q by p',
+        'Undo multiplication by dividing.',
+        '6.EE.B.7',
+        () => {
+          const p = randInt(3, 7);
+          const x = randInt(4, 9);
+          const q = p * x;
+          return {
+            prompt: `Solve for x: ${p}x = ${q}`,
+            expression: `${p}x = ${q}`,
+            answer: x,
+            distractors: [q - p, q * p, x + 1],
+            minChoice: 1,
+            visualModel: 'balance-scale',
+            visualData: { a: p, target: q },
+            nextStepPrompt: `Divide ${q} ÷ ${p}.`,
+            hint: `x = ${x}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const p = randInt(3, 9);
+      const p = randInt(4, 9);
       const x = randInt(4, 12);
       const q = p * x;
-      return {
-        id: uid('prob'),
-        standardCode: '6.EE.7',
-        prompt: `Solve ${p}x = ${q}:`,
-        expression: `${p}x = ${q} → x = ?`,
-        answer: String(x),
-        choices: buildNumericChoices(x, [q - p, q * p, x + 1], 1),
-        inputMode: 'number',
+      return makeProblem({
+        standardCode: '6.EE.B.7',
+        prompt: `Solve for x: ${p}x = ${q}`,
+        expression: `${p}x = ${q}`,
+        answer: x,
+        distractors: [q - p, x + 2, Math.max(1, x - 2)],
+        minChoice: 1,
         visualModel: 'balance-scale',
-        alternateVisuals: ['balance-scale'],
-        visualData: { comparisonItems: { leftLabel: `${p}x`, leftVal: q, rightLabel: String(q), rightVal: q } },
-        nextStepPrompt: `${q} ÷ ${p} = ?`,
-        hint: `x = ${q} ÷ ${p} = ${x}.`,
-        strategies: {
-          SPLIT: { label: `Divide by ${p}`, explanation: `${q} ÷ ${p}.`, transformedExpression: String(x) },
-          MAKE_10: { label: 'Check ×', explanation: `${p} × ${x} = ${q}.`, transformedExpression: String(x) },
-          FRIENDLY_CHUNKS: { label: 'Solve', explanation: String(x), transformedExpression: String(x) },
-        },
+        visualData: { a: p, target: q },
+        nextStepPrompt: `Divide ${q} by ${p}.`,
+        hint: `x = ${x}.`,
         diagnoseMisconception: () => 'subtracted-coefficient-instead-of-dividing',
-      };
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-ee-6',
-    title: 'Inequalities (x > c, x < c)',
+    id: '6.ee.8-inequalities',
+    title: 'Inequalities & Solution Sets',
     shortLabel: 'Inequalities',
-    standardCode: '6.EE.8',
-    description: 'Write and interpret inequalities representing constraints with infinitely many solutions.',
-    tutorTip: '"At least 10" means ≥ 10; "more than 10" means > 10!',
+    standardCode: '6.EE.B.8',
+    description: 'Write an inequality x > c or x < c and test boundary solutions.',
+    tutorTip: 'Strict > excludes the boundary; ≥ ("at least") includes it!',
+    detours: [
+      makeDetour(
+        '6.ee.8-detour-strict',
+        'included-boundary-on-strict-inequality',
+        'Detour: Strictly Greater (>) Excludes Boundary',
+        'Included the boundary value in a strict > inequality',
+        'Find the smallest integer strictly greater than c.',
+        '6.EE.B.8',
+        () => {
+          const c = randInt(5, 10);
+          return {
+            prompt: `What is the SMALLEST whole-number solution to x > ${c}?`,
+            expression: `x > ${c}`,
+            answer: c + 1,
+            distractors: [c, c - 1, c + 2],
+            minChoice: 1,
+            visualModel: 'number-line',
+            visualData: { min: c - 2, max: c + 5, start: c + 1 },
+            nextStepPrompt: `x must be strictly larger than ${c}.`,
+            hint: `${c + 1}.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const c = randInt(12, 24);
-      return {
-        id: uid('prob'),
-        standardCode: '6.EE.8',
-        prompt: `You must score MORE than ${c} points to unlock the bonus level. Which inequality fits?`,
-        expression: `Score x > ${c}?`,
-        answer: `x > ${c}`,
-        choices: [`x > ${c}`, `x < ${c}`, `x = ${c}`, `x ≤ ${c}`],
-        inputMode: 'choice',
+      const minHeight = randInt(42, 54);
+      return makeProblem({
+        standardCode: '6.EE.B.8',
+        prompt: `Riders must be AT LEAST ${minHeight} inches tall (h ≥ ${minHeight}). Minimum height allowed?`,
+        expression: `h ≥ ${minHeight}`,
+        answer: minHeight,
+        distractors: [minHeight + 1, minHeight - 1, minHeight + 2],
+        minChoice: 1,
         visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: c - 4, max: c + 6, start: c, jumps: [4] },
-        nextStepPrompt: '"More than" means strictly greater (>).',
-        hint: `x > ${c} has infinitely many solutions above ${c}.`,
-        strategies: {
-          SPLIT: { label: 'Key Phrase', explanation: '"More than" → >.', transformedExpression: `x > ${c}` },
-          MAKE_10: { label: 'Test a Value', explanation: `${c + 1} > ${c} is true.`, transformedExpression: `x > ${c}` },
-          FRIENDLY_CHUNKS: { label: 'Inequality', explanation: `x > ${c}`, transformedExpression: `x > ${c}` },
-        },
-        diagnoseMisconception: () => 'symbol-direction-flip',
-      };
+        visualData: { min: minHeight - 4, max: minHeight + 4, start: minHeight },
+        nextStepPrompt: `"At least" includes ${minHeight}.`,
+        hint: `${minHeight} inches.`,
+        diagnoseMisconception: () => 'included-boundary-on-strict-inequality',
+      });
     },
-    detours: [],
   },
 ];
 
-const g6GSpNodes: CurriculumNode[] = [
+// =============================================================================
+// 6.G — Geometry (6 nodes)
+// =============================================================================
+const gNodes: CurriculumNode[] = [
   {
-    id: 'g6-g-1',
-    title: 'Area of Triangles & Parallelograms',
+    id: '6.g.1-triangle-area',
+    title: 'Area of Triangles',
     shortLabel: 'Triangle Area',
-    standardCode: '6.G.1',
-    description: 'Find area of triangles by decomposing or halving a b × h rectangle.',
-    tutorTip: 'Triangle Area = 1/2 × base × height!',
+    standardCode: '6.G.A.1',
+    description: 'Find the area of right and general triangles by composing into rectangles.',
+    tutorTip: 'Every triangle is HALF of a rectangle: A = 1/2 × base × height.',
+    detours: [
+      makeDetour(
+        '6.g.1-detour-half',
+        'forgot-half-in-triangle-area',
+        'Detour: A Triangle Is Half of a Rectangle',
+        'Forgot to divide base × height by 2',
+        'Divide the rectangle area by 2 to get the triangle area.',
+        '6.G.A.1',
+        () => {
+          const b = randInt(4, 8);
+          const h = randInt(3, 6) * 2;
+          const area = (b * h) / 2;
+          return {
+            prompt: `Find the area of a triangle with base ${b} cm and height ${h} cm.`,
+            expression: `1/2 × ${b} × ${h} = ?`,
+            answer: area,
+            distractors: [b * h, b + h, area + b],
+            minChoice: 1,
+            visualModel: 'array-grid',
+            visualData: { rows: h, cols: b },
+            nextStepPrompt: `Compute (${b} × ${h}) ÷ 2.`,
+            hint: `${area} sq cm.`,
+          };
+        }
+      ),
+    ],
     generateProblem: () => {
-      const b = randInt(4, 10);
-      const h = randInt(2, 5) * 2;
+      const b = randInt(5, 10);
+      const h = randInt(2, 6) * 2;
       const area = (b * h) / 2;
-      return {
-        id: uid('prob'),
-        standardCode: '6.G.1',
-        prompt: `Triangle base = ${b}, height = ${h}. Find Area = 1/2 × ${b} × ${h}:`,
-        expression: `Area = 1/2 × ${b} × ${h} = ?`,
-        answer: String(area),
-        choices: buildNumericChoices(area, [b * h, b + h, area + 2], 2),
-        inputMode: 'number',
+      return makeProblem({
+        standardCode: '6.G.A.1',
+        prompt: `A triangle has base ${b} m and height ${h} m. What is its area?`,
+        expression: `1/2 × ${b} × ${h} = ?`,
+        answer: area,
+        distractors: [b * h, b + h, area + 4],
+        minChoice: 1,
         visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
         visualData: { rows: h, cols: b },
-        nextStepPrompt: `Half of (${b} × ${h} = ${b * h}).`,
-        hint: `${b * h} ÷ 2 = ${area}.`,
-        strategies: {
-          SPLIT: { label: 'Half Rectangle', explanation: `1/2 of ${b * h}.`, transformedExpression: String(area) },
-          MAKE_10: { label: 'Halve Even First', explanation: `${b} × ${h / 2} = ${area}.`, transformedExpression: String(area) },
-          FRIENDLY_CHUNKS: { label: '1/2 bh', explanation: String(area), transformedExpression: String(area) },
-        },
-        diagnoseMisconception: () => 'forgot-to-halve-triangle-area',
-      };
+        nextStepPrompt: `Divide (${b} × ${h}) by 2.`,
+        hint: `${area} sq m.`,
+        diagnoseMisconception: () => 'forgot-half-in-triangle-area',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-g-2',
-    title: 'Fractional Edge-Length Volume',
+    id: '6.g.1-decompose-polygons',
+    title: 'Area of Trapezoids & Polygons',
+    shortLabel: 'Trapezoid Area',
+    standardCode: '6.G.A.1',
+    description: 'Find the area of trapezoids and polygons by decomposing into triangles and rectangles.',
+    tutorTip: 'Trapezoid Area = average of the two parallel bases × height.',
+    detours: [
+      makeDetour(
+        '6.g.1-detour-trap',
+        'used-only-one-base-trapezoid',
+        'Detour: Average the Two Bases',
+        'Used only one base instead of averaging b1 and b2',
+        'Add b1 + b2, divide by 2, then multiply by height.',
+        '6.G.A.1',
+        () => ({
+          prompt: `A trapezoid has bases 6 and 10 and height 4. Area = ((6 + 10) ÷ 2) × 4.`,
+          expression: `((6 + 10) ÷ 2) × 4 = ?`,
+          answer: 32,
+          distractors: [24, 40, 20],
+          minChoice: 1,
+          visualModel: 'shape-composer',
+          visualData: { subtype: 'shapes', shapeNames: ['trapezoid'] },
+          nextStepPrompt: `Average of 6 and 10 is 8. Multiply 8 × 4.`,
+          hint: `32.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const b1 = randInt(4, 8);
+      const b2 = b1 + randInt(2, 4) * 2;
+      const h = randInt(3, 6);
+      const area = ((b1 + b2) / 2) * h;
+      return makeProblem({
+        standardCode: '6.G.A.1',
+        prompt: `Find the area of a trapezoid with bases ${b1} cm and ${b2} cm and height ${h} cm.`,
+        expression: `((${b1}+${b2})÷2) × ${h} = ?`,
+        answer: area,
+        distractors: [b2 * h, b1 * h, area + h],
+        minChoice: 1,
+        visualModel: 'shape-composer',
+        visualData: { subtype: 'shapes', shapeNames: ['trapezoid'] },
+        nextStepPrompt: `Average ${b1} and ${b2}, then multiply by ${h}.`,
+        hint: `${area} sq cm.`,
+        diagnoseMisconception: () => 'used-only-one-base-trapezoid',
+      });
+    },
+  },
+  {
+    id: '6.g.2-fractional-volume',
+    title: 'Volume with Fractional Edge Lengths',
     shortLabel: 'Frac Volume',
-    standardCode: '6.G.2',
+    standardCode: '6.G.A.2',
     description: 'Find the volume of a right rectangular prism with fractional edge lengths.',
-    tutorTip: 'V = l × w × h works for fractions too—multiply tops and bottoms!',
+    tutorTip: 'Multiply all three dimensions, including the fractional edge!',
+    detours: [
+      makeDetour(
+        '6.g.2-detour-frac-vol',
+        'forgot-fractional-edge',
+        'Detour: Multiply All 3 Edges',
+        'Ignored the 1/2 fractional edge when computing volume',
+        'Multiply l × w, then take 1/2 of that product.',
+        '6.G.A.2',
+        () => ({
+          prompt: `A prism has l = 4 in, w = 3 in, h = 1/2 in. Volume?`,
+          expression: `4 × 3 × 1/2 = ?`,
+          answer: 6,
+          distractors: [12, 7, 24],
+          minChoice: 1,
+          visualModel: 'tape-diagram',
+          visualData: { tapeA: { label: '12', parts: 2, partValue: '6' } },
+          nextStepPrompt: `12 × 1/2 = ?`,
+          hint: `6 cu in.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      const l = randInt(2, 5);
-      const w = 2;
-      const h = '1/2';
-      const vol = l * w * 0.5;
-      return {
-        id: uid('prob'),
-        standardCode: '6.G.2',
-        prompt: `A prism is ${l} ft long, ${w} ft wide, and ${h} ft tall. Find Volume = l × w × h:`,
-        expression: `V = ${l} × ${w} × 1/2 = ? cu ft`,
-        answer: String(vol),
-        choices: buildNumericChoices(vol, [l * w, l + w, vol + 2], 1),
-        inputMode: 'number',
-        visualModel: 'fraction-bar',
-        alternateVisuals: ['fraction-bar'],
-        visualData: { numerator: 1, denominator: 2, shape: 'rectangle' },
-        nextStepPrompt: `Group (${w} × 1/2 = 1) first, then × ${l}!`,
-        hint: `${l} × (${w} × 1/2) = ${l} × 1 = ${vol} cu ft.`,
-        strategies: {
-          SPLIT: { label: 'Associative', explanation: `${w} × 1/2 = 1.`, transformedExpression: `${l} × 1` },
-          MAKE_10: { label: 'V = lwh', explanation: `${vol} cu ft.`, transformedExpression: String(vol) },
-          FRIENDLY_CHUNKS: { label: 'Volume', explanation: String(vol), transformedExpression: String(vol) },
-        },
-        diagnoseMisconception: () => 'added-dimensions-for-volume',
-      };
+      const l = randInt(4, 8);
+      const w = randInt(2, 5) * 2;
+      const vol = (l * w) / 2;
+      return makeProblem({
+        standardCode: '6.G.A.2',
+        prompt: `Find the volume of a prism with l = ${l} ft, w = ${w} ft, and h = 1/2 ft.`,
+        expression: `${l} × ${w} × 1/2 = ?`,
+        answer: vol,
+        distractors: [l * w, l + w, vol + 2],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: String(l * w), parts: 2, partValue: String(vol) } },
+        nextStepPrompt: `Multiply ${l} × ${w} and divide by 2.`,
+        hint: `${vol} cu ft.`,
+        diagnoseMisconception: () => 'forgot-fractional-edge',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-g-3',
-    title: 'Surface Area via 3D Nets',
-    shortLabel: '3D Nets Area',
-    standardCode: '6.G.4',
-    description: 'Use nets made up of rectangles and triangles to find the surface area of 3D figures.',
-    tutorTip: 'A cube has 6 identical square faces—find 1 face area (s²), then × 6!',
+    id: '6.g.3-coordinate-polygons',
+    title: 'Polygons on the Coordinate Plane',
+    shortLabel: 'Coord Polygons',
+    standardCode: '6.G.A.3',
+    description: 'Draw polygons in the coordinate plane given vertices and find side lengths.',
+    tutorTip: 'Find width by subtracting x-coordinates and height by subtracting y-coordinates.',
+    detours: [
+      makeDetour(
+        '6.g.3-detour-rect',
+        'misread-vertex-side-length',
+        'Detour: Subtract Coordinates for Side Lengths',
+        'Used raw coordinates instead of subtracting to find side lengths',
+        'Subtract x2 − x1 for width and y2 − y1 for height.',
+        '6.G.A.3',
+        () => ({
+          prompt: `A rectangle has vertices (1,1), (6,1), (6,5), (1,5). What is its perimeter?`,
+          expression: `2(5 + 4) = ?`,
+          answer: 18,
+          distractors: [20, 9, 14],
+          minChoice: 4,
+          visualModel: 'coordinate-plane',
+          visualData: { points: [{ x: 1, y: 1 }, { x: 6, y: 1 }, { x: 6, y: 5 }, { x: 1, y: 5 }] },
+          nextStepPrompt: `Width = 6−1 = 5, Height = 5−1 = 4.`,
+          hint: `18.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      const s = randInt(2, 5);
-      const face = s * s;
-      const sa = 6 * face;
-      return {
-        id: uid('prob'),
-        standardCode: '6.G.4',
-        prompt: `A cube has side length ${s} cm (each of the 6 square faces has area ${face} sq cm). Total Surface Area?`,
-        expression: `6 × ${face} = ? sq cm`,
-        answer: String(sa),
-        choices: buildNumericChoices(sa, [s * s * s, face, sa + 6], 6),
-        inputMode: 'number',
+      const x1 = randInt(1, 3);
+      const x2 = x1 + randInt(4, 7);
+      const y1 = randInt(1, 3);
+      const y2 = y1 + randInt(3, 6);
+      const area = (x2 - x1) * (y2 - y1);
+      return makeProblem({
+        standardCode: '6.G.A.3',
+        prompt: `A rectangle has vertices (${x1},${y1}), (${x2},${y1}), (${x2},${y2}), (${x1},${y2}). Area?`,
+        expression: `(${x2}−${x1}) × (${y2}−${y1}) = ?`,
+        answer: area,
+        distractors: [2 * (x2 - x1 + y2 - y1), x2 * y2, area + 4],
+        minChoice: 1,
+        visualModel: 'coordinate-plane',
+        visualData: { points: [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }] },
+        nextStepPrompt: `Width = ${x2 - x1}, Height = ${y2 - y1}. Multiply!`,
+        hint: `${area} sq units.`,
+        diagnoseMisconception: () => 'misread-vertex-side-length',
+      });
+    },
+  },
+  {
+    id: '6.g.4-prism-surface-area',
+    title: 'Surface Area via Nets (Prisms)',
+    shortLabel: 'Prism Surface Area',
+    standardCode: '6.G.A.4',
+    description: 'Represent 3D figures using nets to find surface area.',
+    tutorTip: 'A cube has 6 identical square faces, so SA = 6 × s².',
+    detours: [
+      makeDetour(
+        '6.g.4-detour-cube',
+        'multiplied-instead-of-6-faces',
+        'Detour: A Cube Has 6 Square Faces',
+        'Computed volume (s³) or only 4 faces instead of 6 faces',
+        'Multiply the area of one square face by 6.',
+        '6.G.A.4',
+        () => {
+          const s = randInt(2, 5);
+          const sa = 6 * s * s;
+          return {
+            prompt: `A cube has edge length ${s} cm. Surface area?`,
+            expression: `6 × ${s}² = ?`,
+            answer: sa,
+            distractors: [s * s * s, 4 * s * s, s * s],
+            minChoice: 6,
+            visualModel: 'array-grid',
+            visualData: { rows: s, cols: s },
+            nextStepPrompt: `One face = ${s * s}. Multiply by 6 faces.`,
+            hint: `${sa} sq cm.`,
+          };
+        }
+      ),
+    ],
+    generateProblem: () => {
+      const s = randInt(3, 7);
+      const sa = 6 * s * s;
+      return makeProblem({
+        standardCode: '6.G.A.4',
+        prompt: `A cube gift box has edge length ${s} in. Surface area of all 6 faces?`,
+        expression: `6 × (${s} × ${s}) = ?`,
+        answer: sa,
+        distractors: [s ** 3, 4 * s * s, sa - s * s],
+        minChoice: 6,
         visualModel: 'array-grid',
-        alternateVisuals: ['array-grid'],
-        visualData: { rows: 6, cols: face },
-        nextStepPrompt: `Multiply 6 faces × ${face} sq cm.`,
-        hint: `6 × ${face} = ${sa} sq cm.`,
-        strategies: {
-          SPLIT: { label: '5 + 1 Faces', explanation: `(5×${face}) + ${face}.`, transformedExpression: `${5 * face} + ${face}` },
-          MAKE_10: { label: 'Net Sum', explanation: `Add all 6 squares.`, transformedExpression: String(sa) },
-          FRIENDLY_CHUNKS: { label: 'Surface Area', explanation: String(sa), transformedExpression: String(sa) },
-        },
-        diagnoseMisconception: () => 'confused-volume-with-surface-area',
-      };
+        visualData: { rows: s, cols: s },
+        nextStepPrompt: `Compute 6 × ${s * s}.`,
+        hint: `${sa} sq in.`,
+        diagnoseMisconception: () => 'multiplied-instead-of-6-faces',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-sp-1',
-    title: 'Statistical Questions',
-    shortLabel: 'Stat Questions',
-    standardCode: '6.SP.1',
-    description: 'Recognize a statistical question as one that anticipates variability in the data.',
-    tutorTip: 'If everyone gives the exact same answer (like "How old am I?"), it is NOT statistical!',
+    id: '6.g.4-pyramid-surface-area',
+    title: 'Surface Area of Square Pyramids',
+    shortLabel: 'Pyramid Surface Area',
+    standardCode: '6.G.A.4',
+    description: 'Use nets of 1 square base and 4 triangular faces to find pyramid surface area.',
+    tutorTip: 'Add 1 square base + 4 triangular faces!',
+    detours: [
+      makeDetour(
+        '6.g.4-detour-pyr',
+        'forgot-square-base-or-triangles',
+        'Detour: 1 Square Base + 4 Triangles',
+        'Forgot the square base or multiplied by only 1 triangle',
+        'Sum the square base and all 4 triangles.',
+        '6.G.A.4',
+        () => ({
+          prompt: `A square pyramid has base 4×4 (area 16) and 4 triangles each of area 10. Total surface area?`,
+          expression: `16 + 4(10) = ?`,
+          answer: 56,
+          distractors: [40, 26, 36],
+          minChoice: 10,
+          visualModel: 'shape-composer',
+          visualData: { subtype: 'shapes', shapeNames: ['square', 'triangle'] },
+          nextStepPrompt: `16 + 40 = ?`,
+          hint: `56.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      return {
-        id: uid('prob'),
-        standardCode: '6.SP.1',
-        prompt: 'Which question is a STATISTICAL question (anticipates variability in answers)?',
-        expression: 'Pick the Statistical Question',
-        answer: 'How many hours did students in our class sleep last night?',
-        choices: [
-          'How many hours did students in our class sleep last night?',
-          'How many minutes are in 1 hour?',
-          'What year was our school built?',
-          'How tall is the Eiffel Tower?',
-        ],
-        inputMode: 'choice',
-        visualModel: 'measurement-ruler',
-        alternateVisuals: ['measurement-ruler'],
-        visualData: { subtype: 'line-plot', linePlotData: [6, 7, 7, 8, 8, 8, 9] },
-        nextStepPrompt: 'Look for the question where different people give different numbers!',
-        hint: 'Students sleep different numbers of hours → variability → statistical!',
-        strategies: {
-          SPLIT: { label: 'Variability Test', explanation: 'Multiple different answers expected.', transformedExpression: 'Statistical' },
-          MAKE_10: { label: 'Single Fact vs Data', explanation: '1 fixed fact ≠ statistical.', transformedExpression: 'Statistical' },
-          FRIENDLY_CHUNKS: { label: 'Check Spread', explanation: 'Data varies across students.', transformedExpression: 'Statistical' },
-        },
-        diagnoseMisconception: () => 'picked-non-statistical-fact',
-      };
+      const b = pickRandom([4, 6]);
+      const slant = randInt(5, 8);
+      const baseArea = b * b;
+      const triArea = (b * slant) / 2;
+      const sa = baseArea + 4 * triArea;
+      return makeProblem({
+        standardCode: '6.G.A.4',
+        prompt: `A square pyramid net has a ${b}×${b} base and 4 triangles with base ${b} and height ${slant}. Surface area?`,
+        expression: `${baseArea} + 4(${triArea}) = ?`,
+        answer: sa,
+        distractors: [4 * triArea, baseArea + triArea, sa + baseArea],
+        minChoice: 10,
+        visualModel: 'shape-composer',
+        visualData: { subtype: 'shapes', shapeNames: ['square', 'triangle'] },
+        nextStepPrompt: `Base = ${baseArea}, 4 triangles = ${4 * triArea}. Add!`,
+        hint: `${sa} sq units.`,
+        diagnoseMisconception: () => 'forgot-square-base-or-triangles',
+      });
     },
-    detours: [],
   },
+];
+
+// =============================================================================
+// 6.SP — Statistics & Probability (6 nodes)
+// =============================================================================
+const spNodes: CurriculumNode[] = [
   {
-    id: 'g6-sp-2',
-    title: 'Mean as Fair-Share Balance Point',
-    shortLabel: 'Mean (Avg)',
-    standardCode: '6.SP.3 / 6.SP.5c',
-    description: 'Compute the mean by redistributing values equally (sum ÷ count).',
-    tutorTip: 'Mean = "If everyone pooled their scores and shared equally, how much would each get?"',
+    id: '6.sp.1-statistical-questions',
+    title: 'Statistical Questions & Variability',
+    shortLabel: 'Variability',
+    standardCode: '6.SP.A.1',
+    description: 'Recognize a statistical question as one that anticipates variability.',
+    tutorTip: 'Range = Maximum − Minimum measures how spread out variable data is.',
+    detours: [
+      makeDetour(
+        '6.sp.1-detour-var',
+        'confused-single-fact-with-statistical',
+        'Detour: Variability in Data',
+        'Confused total data count with distinct values',
+        'Count distinct values in the variable dataset.',
+        '6.SP.A.1',
+        () => ({
+          prompt: `Shoe sizes: 5, 6, 6, 7, 8, 9. How many DIFFERENT shoe sizes appear?`,
+          expression: `distinct(5,6,6,7,8,9) = ?`,
+          answer: 5,
+          distractors: [6, 1, 9],
+          minChoice: 1,
+          visualModel: 'number-line',
+          visualData: { min: 4, max: 10, start: 7 },
+          nextStepPrompt: `Count 5, 6, 7, 8, 9.`,
+          hint: `5 distinct sizes.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      const m = randInt(5, 10);
-      const d = randInt(2, 3);
-      const a = m - d;
-      const b = m;
-      const c = m + d;
-      return {
-        id: uid('prob'),
-        standardCode: '6.SP.5c',
-        prompt: `Find the MEAN (fair share) of the scores: ${a}, ${b}, ${c}`,
-        expression: `(${a} + ${b} + ${c}) ÷ 3 = ?`,
-        answer: String(m),
-        choices: buildNumericChoices(m, [a + b + c, a, c], 1),
-        inputMode: 'number',
-        visualModel: 'balance-scale',
-        alternateVisuals: ['balance-scale'],
-        visualData: { comparisonItems: { leftLabel: `${a}+${b}+${c}`, leftVal: m * 3, rightLabel: `3 × ${m}`, rightVal: m * 3 } },
-        nextStepPrompt: `Notice ${c} can give ${d} to ${a} so all three equal ${m}!`,
-        hint: `(${a} + ${b} + ${c}) ÷ 3 = ${m * 3} ÷ 3 = ${m}.`,
-        strategies: {
-          SPLIT: { label: 'Level the Bars', explanation: `Move ${d} from ${c} to ${a}.`, transformedExpression: `${m}, ${m}, ${m}` },
-          MAKE_10: { label: 'Sum ÷ Count', explanation: `${m * 3} ÷ 3 = ${m}.`, transformedExpression: String(m) },
-          FRIENDLY_CHUNKS: { label: 'Mean', explanation: String(m), transformedExpression: String(m) },
-        },
-        diagnoseMisconception: () => 'forgot-to-divide-for-mean',
-      };
+      const minVal = randInt(10, 14);
+      const maxVal = minVal + randInt(5, 9);
+      const range = maxVal - minVal;
+      return makeProblem({
+        standardCode: '6.SP.A.1',
+        prompt: `Survey ages range from ${minVal} to ${maxVal} years. What is the range (spread)?`,
+        expression: `${maxVal} − ${minVal} = ?`,
+        answer: range,
+        distractors: [minVal + maxVal, maxVal, range + 2],
+        minChoice: 1,
+        visualModel: 'number-line',
+        visualData: { min: minVal, max: maxVal, start: minVal, target: maxVal },
+        nextStepPrompt: `Subtract Minimum from Maximum.`,
+        hint: `${range} years.`,
+        diagnoseMisconception: () => 'confused-single-fact-with-statistical',
+      });
     },
-    detours: [],
   },
   {
-    id: 'g6-sp-3',
+    id: '6.sp.2-center-spread-shape',
+    title: 'Center, Spread & Mode',
+    shortLabel: 'Mode & Shape',
+    standardCode: '6.SP.A.2',
+    description: 'Describe a data distribution by center, spread, and overall shape.',
+    tutorTip: 'The mode is the VALUE that appears most frequently — not how many times it appears.',
+    detours: [
+      makeDetour(
+        '6.sp.2-detour-mode',
+        'confused-mode-with-frequency',
+        'Detour: Mode Is the Value, Not Its Count',
+        'Reported the frequency count instead of the mode value',
+        'Identify which score occurred most often.',
+        '6.SP.A.2',
+        () => ({
+          prompt: `Quiz scores: 7, 8, 8, 8, 9, 10. What is the mode?`,
+          expression: `mode(7, 8, 8, 8, 9, 10) = ?`,
+          answer: 8,
+          distractors: [3, 9, 10],
+          minChoice: 1,
+          visualModel: 'number-line',
+          visualData: { min: 6, max: 11, start: 8 },
+          nextStepPrompt: `Which value repeats most?`,
+          hint: `8.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const mode = randInt(6, 12);
+      const data = [mode - 2, mode, mode, mode, mode + 1, mode + 3];
+      return makeProblem({
+        standardCode: '6.SP.A.2',
+        prompt: `Find the mode of the dataset: ${data.join(', ')}`,
+        expression: `mode = ?`,
+        answer: mode,
+        distractors: [3, mode + 1, mode - 2],
+        minChoice: 1,
+        visualModel: 'number-line',
+        visualData: { min: mode - 3, max: mode + 4, start: mode },
+        nextStepPrompt: `Pick the most frequent value.`,
+        hint: `${mode}.`,
+        diagnoseMisconception: () => 'confused-mode-with-frequency',
+      });
+    },
+  },
+  {
+    id: '6.sp.3-mean-fair-share',
+    title: 'Mean as Fair Share',
+    shortLabel: 'Mean',
+    standardCode: '6.SP.A.3',
+    description: 'Calculate and interpret the mean as a measure of center.',
+    tutorTip: 'Mean = Sum of all values ÷ Number of values.',
+    detours: [
+      makeDetour(
+        '6.sp.3-detour-mean',
+        'forgot-to-divide-by-count',
+        'Detour: Sum ÷ Number of Values',
+        'Reported the sum without dividing by how many values there are',
+        'Share the total sum equally across all 4 data points.',
+        '6.SP.A.3',
+        () => ({
+          prompt: `Find the mean of 4, 6, 8, 10.`,
+          expression: `(4 + 6 + 8 + 10) ÷ 4 = ?`,
+          answer: 7,
+          distractors: [28, 6, 8],
+          minChoice: 1,
+          visualModel: 'tape-diagram',
+          visualData: { tapeA: { label: 'Sum 28', parts: 4, partValue: '?' } },
+          nextStepPrompt: `Divide 28 ÷ 4.`,
+          hint: `7.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const mean = randInt(6, 14);
+      const vals = [mean - 3, mean - 1, mean + 1, mean + 3];
+      const total = mean * 4;
+      return makeProblem({
+        standardCode: '6.SP.A.3',
+        prompt: `Four friends scored ${vals.join(', ')} points. What is their mean score?`,
+        expression: `(${vals.join('+')}) ÷ 4 = ?`,
+        answer: mean,
+        distractors: [total, mean + 2, Math.max(1, mean - 2)],
+        minChoice: 1,
+        visualModel: 'tape-diagram',
+        visualData: { tapeA: { label: `Sum ${total}`, parts: 4, partValue: '?' } },
+        nextStepPrompt: `Divide ${total} by 4.`,
+        hint: `${mean}.`,
+        diagnoseMisconception: () => 'forgot-to-divide-by-count',
+      });
+    },
+  },
+  {
+    id: '6.sp.3-median-iqr',
     title: 'Median & Interquartile Range (IQR)',
     shortLabel: 'Median & IQR',
-    standardCode: '6.SP.5c',
-    description: 'Find median (middle value) and range/IQR to summarize center and spread.',
-    tutorTip: 'ALWAYS sort the numbers from least to greatest BEFORE finding the median!',
+    standardCode: '6.SP.A.3',
+    description: 'Find the median and IQR as measures of center and variability.',
+    tutorTip: 'IQR = Q3 − Q1 measures the spread of the middle 50% of data.',
+    detours: [
+      makeDetour(
+        '6.sp.3-detour-sort',
+        'forgot-to-order-data',
+        'Detour: Sort Data Least to Greatest First',
+        'Picked the middle value without sorting the data first',
+        'Order numbers from smallest to largest before finding the median.',
+        '6.SP.A.3',
+        () => ({
+          prompt: `Find the median of: 12, 4, 9, 15, 7`,
+          expression: `median(4, 7, 9, 12, 15) = ?`,
+          answer: 9,
+          distractors: [15, 7, 12],
+          minChoice: 1,
+          visualModel: 'number-line',
+          visualData: { min: 4, max: 16, start: 9 },
+          nextStepPrompt: `Sort first: 4, 7, 9, 12, 15.`,
+          hint: `9.`,
+        })
+      ),
+    ],
     generateProblem: () => {
-      return {
-        id: uid('prob'),
-        standardCode: '6.SP.5c',
-        prompt: `Data (sorted): 2, 5, 7, 9, 14. What is the MEDIAN (middle value)?`,
-        expression: `Median(2, 5, 7, 9, 14) = ?`,
-        answer: '7',
-        choices: ['7', '5', '9', '12'],
-        inputMode: 'choice',
+      const med = randInt(10, 18);
+      const q1 = med - randInt(3, 5);
+      const q3 = med + randInt(3, 6);
+      const iqr = q3 - q1;
+      return makeProblem({
+        standardCode: '6.SP.A.3',
+        prompt: `A dataset has Q1 = ${q1}, Median = ${med}, Q3 = ${q3}. What is the IQR (Q3 − Q1)?`,
+        expression: `${q3} − ${q1} = ?`,
+        answer: iqr,
+        distractors: [med, q3 + q1, iqr + 2],
+        minChoice: 1,
         visualModel: 'number-line',
-        alternateVisuals: ['number-line'],
-        visualData: { min: 0, max: 15, start: 7, jumps: [0] },
-        nextStepPrompt: 'Cross off outer pairs (2 & 14, then 5 & 9) to find the middle!',
-        hint: 'The middle value of 5 sorted numbers is the 3rd number: 7.',
-        strategies: {
-          SPLIT: { label: 'Peel Ends', explanation: '2, 14 → 5, 9 → 7 left.', transformedExpression: '7' },
-          MAKE_10: { label: 'Middle Index', explanation: '3rd of 5 values.', transformedExpression: '7' },
-          FRIENDLY_CHUNKS: { label: 'Median', explanation: '7', transformedExpression: '7' },
-        },
-        diagnoseMisconception: () => 'forgot-to-sort-for-median',
-      };
+        visualData: { min: q1 - 2, max: q3 + 2, start: q1, target: q3 },
+        nextStepPrompt: `Subtract Q1 from Q3.`,
+        hint: `${iqr}.`,
+        diagnoseMisconception: () => 'forgot-to-order-data',
+      });
     },
-    detours: [],
+  },
+  {
+    id: '6.sp.4-plots-summary',
+    title: 'Dot Plots, Histograms & Box Plots',
+    shortLabel: 'Box Plots',
+    standardCode: '6.SP.B.4',
+    description: 'Display and interpret numerical data in dot plots, histograms, and box plots.',
+    tutorTip: 'Overall range on a box plot = Max whisker − Min whisker.',
+    detours: [
+      makeDetour(
+        '6.sp.4-detour-box',
+        'misread-box-plot-quartiles',
+        'Detour: Box Plots Split Data into Quarters',
+        'Misread the percent of data inside the box (Q1 to Q3)',
+        'Each of the 4 sections of a box plot holds 25% of the data.',
+        '6.SP.B.4',
+        () => ({
+          prompt: `In a box plot, what percent of data lies between Q1 and Q3 (inside the box)?`,
+          expression: `25% + 25% = ?%`,
+          answer: 50,
+          distractors: [25, 75, 100],
+          minChoice: 10,
+          visualModel: 'fraction-bar',
+          visualData: { numerator: 2, denominator: 4, shape: 'rectangle' },
+          nextStepPrompt: `Two quarters = 50%.`,
+          hint: `50%.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const minV = randInt(5, 10);
+      const maxV = minV + randInt(12, 18);
+      const range = maxV - minV;
+      return makeProblem({
+        standardCode: '6.SP.B.4',
+        prompt: `A box plot has whiskers from Min = ${minV} to Max = ${maxV}. What is the overall range?`,
+        expression: `${maxV} − ${minV} = ?`,
+        answer: range,
+        distractors: [maxV, minV, range + 3],
+        minChoice: 1,
+        visualModel: 'number-line',
+        visualData: { min: minV, max: maxV, start: minV, target: maxV },
+        nextStepPrompt: `Subtract Min from Max.`,
+        hint: `${range}.`,
+        diagnoseMisconception: () => 'misread-box-plot-quartiles',
+      });
+    },
+  },
+  {
+    id: '6.sp.5-mad-context',
+    title: 'Mean Absolute Deviation (MAD)',
+    shortLabel: 'MAD',
+    standardCode: '6.SP.B.5',
+    description: 'Summarize numerical data sets by computing Mean Absolute Deviation (MAD).',
+    tutorTip: 'MAD averages the positive distances of every data point from the mean.',
+    detours: [
+      makeDetour(
+        '6.sp.5-detour-mad',
+        'averaged-signed-deviations',
+        'Detour: Use Positive Distances from Mean',
+        'Used signed deviations (which sum to 0) instead of absolute distances',
+        'Take |x − mean| for every value before averaging.',
+        '6.SP.B.5',
+        () => ({
+          prompt: `Data: 4, 6, 8, 10 (Mean = 7). Distances from 7 are 3, 1, 1, 3. What is the MAD?`,
+          expression: `(3+1+1+3) ÷ 4 = ?`,
+          answer: 2,
+          distractors: [0, 8, 7],
+          minChoice: 0,
+          visualModel: 'number-line',
+          visualData: { min: 4, max: 10, start: 7 },
+          nextStepPrompt: `Divide 8 ÷ 4.`,
+          hint: `2.`,
+        })
+      ),
+    ],
+    generateProblem: () => {
+      const mean = randInt(8, 14);
+      const d = randInt(2, 4);
+      const data = [mean - d, mean - d, mean + d, mean + d];
+      return makeProblem({
+        standardCode: '6.SP.B.5',
+        prompt: `Data ${data.join(', ')} have mean ${mean}. What is the Mean Absolute Deviation (MAD)?`,
+        expression: `MAD(${data.join(',')}) = ?`,
+        answer: d,
+        distractors: [0, d * 4, d + 2],
+        minChoice: 0,
+        visualModel: 'number-line',
+        visualData: { min: mean - d - 1, max: mean + d + 1, start: mean },
+        nextStepPrompt: `Every value is ${d} units from ${mean}.`,
+        hint: `MAD = ${d}.`,
+        diagnoseMisconception: () => 'averaged-signed-deviations',
+      });
+    },
   },
 ];
 
@@ -903,35 +1615,42 @@ export const grade6Curriculum: GradeCurriculum = {
   label: 'Grade 6',
   shortLabel: 'G6',
   isActive: true,
-  statusNote: 'Active — MDE 6.RP, 6.NS, 6.EE, 6.G, 6.SP',
+  statusNote: 'Full MDE Grade 6 curriculum: 5 domains, 30 progressive lessons with detours.',
   domains: [
     {
       id: '6.RP',
       code: '6.RP',
       name: 'Ratios & Proportional Relationships',
-      description: 'Tape diagrams, double number lines, unit rates, and 10%/5%/1% benchmark percents.',
-      nodes: g6RpNodes,
+      description: 'Ratio language, unit rates, ratio tables, constant speed, and percents.',
+      nodes: rpNodes,
     },
     {
       id: '6.NS',
       code: '6.NS',
       name: 'The Number System',
-      description: 'Dividing fractions, decimal fluency, GCF/LCM, negative numbers, |x|, and 4-quadrant reflections.',
-      nodes: g6NsNodes,
+      description: 'Dividing fractions, decimal operations, GCF/LCM, integers, absolute value, and 4 quadrants.',
+      nodes: nsNodes,
     },
     {
       id: '6.EE',
       code: '6.EE',
       name: 'Expressions & Equations',
-      description: 'Exponents, evaluating & expanding expressions, 1-step equations, and inequalities.',
-      nodes: g6EeNodes,
+      description: 'Exponents, evaluating variables, distributive property, one-step equations, and inequalities.',
+      nodes: eeNodes,
     },
     {
-      id: '6.G_SP',
-      code: '6.G / 6.SP',
-      name: 'Geometry & Statistics',
-      description: 'Triangle/prism area, 3D nets, fractional volume, statistical questions, mean, median & IQR.',
-      nodes: g6GSpNodes,
+      id: '6.G',
+      code: '6.G',
+      name: 'Geometry',
+      description: 'Areas of triangles and polygons, fractional volume, coordinate polygons, and surface area nets.',
+      nodes: gNodes,
+    },
+    {
+      id: '6.SP',
+      code: '6.SP',
+      name: 'Statistics & Probability',
+      description: 'Statistical questions, mean/median/mode, IQR, box plots, and Mean Absolute Deviation.',
+      nodes: spNodes,
     },
   ],
 };

@@ -67,6 +67,67 @@ const arrayRowColDetour: DetourNode = {
   },
 };
 
+const moneyValueDetour: DetourNode = {
+  id: 'g2-detour-money',
+  misconceptionId: 'counted-coin-quantity-not-value',
+  title: 'Detour: Coin Value vs. Coin Count',
+  misconceptionLabel: 'Counted the number of coins instead of adding their cent values',
+  description: 'Each quarter = 25¢, dime = 10¢, nickel = 5¢, penny = 1¢.',
+  standardCode: '2.MD.8',
+  generateProblem: () => {
+    const dimes = randInt(2, 4);
+    const pennies = randInt(1, 3);
+    const total = dimes * 10 + pennies;
+    return {
+      id: uid('prob'),
+      standardCode: '2.MD.8',
+      prompt: `${dimes} dimes (10¢ each) and ${pennies} pennies (1¢ each). What is the VALUE in cents?`,
+      expression: `${dimes * 10}¢ + ${pennies}¢ = ?¢`,
+      answer: String(total),
+      choices: buildNumericChoices(total, [dimes + pennies, total + 10, total - 5], 5),
+      inputMode: 'choice',
+      visualModel: 'measurement-ruler',
+      alternateVisuals: ['measurement-ruler'],
+      visualData: { subtype: 'money', coins: [...Array(dimes).fill('dime'), ...Array(pennies).fill('penny')] },
+      nextStepPrompt: 'Count by 10s for dimes, then +1 for each penny.',
+      hint: `${dimes} dimes = ${dimes * 10}¢, plus ${pennies}¢ = ${total}¢.`,
+      strategies: {
+        SPLIT: { label: 'Sort Coins', explanation: `${dimes * 10}¢ + ${pennies}¢.`, transformedExpression: `${total}¢` },
+        MAKE_10: { label: '10¢ Bundles', explanation: 'Each dime is 1 ten.', transformedExpression: `${total}¢` },
+        FRIENDLY_CHUNKS: { label: 'Value Sum', explanation: `${total}¢`, transformedExpression: String(total) },
+      },
+    };
+  },
+};
+
+const shapeFacesDetour: DetourNode = {
+  id: 'g2-detour-shapes',
+  misconceptionId: 'shape-attribute-count-error',
+  title: 'Detour: Count Angles & Sides',
+  misconceptionLabel: 'Confused triangles, quadrilaterals, pentagons, and hexagons',
+  description: 'Match the prefix to the number of sides/angles: Tri=3, Quad=4, Penta=5, Hexa=6.',
+  standardCode: '2.G.1',
+  generateProblem: () => ({
+    id: uid('prob'),
+    standardCode: '2.G.1',
+    prompt: 'A Hexagon has 6 sides and 6 angles. Which shape has 4 sides and 4 angles?',
+    expression: '4 sides + 4 angles = ?',
+    answer: 'Quadrilateral',
+    choices: ['Quadrilateral', 'Triangle', 'Pentagon', 'Hexagon'],
+    inputMode: 'choice',
+    visualModel: 'shape-composer',
+    alternateVisuals: ['shape-composer'],
+    visualData: { subtype: 'shapes', shapeNames: ['Rectangle'] },
+    nextStepPrompt: 'Quad means 4!',
+    hint: 'A Quadrilateral (like a square or rectangle) has 4 sides and 4 angles.',
+    strategies: {
+      SPLIT: { label: 'Prefix Clue', explanation: 'Quad = 4.', transformedExpression: 'Quadrilateral' },
+      MAKE_10: { label: 'Count Sides', explanation: '4 straight sides.', transformedExpression: 'Quadrilateral' },
+      FRIENDLY_CHUNKS: { label: 'Shape Family', explanation: 'Quadrilateral', transformedExpression: 'Quadrilateral' },
+    },
+  }),
+};
+
 const g2OaNodes: CurriculumNode[] = [
   {
     id: 'g2-oa-1',
@@ -96,7 +157,7 @@ const g2OaNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Make 10 Check', explanation: `Also ${10} + ${ans - 10}.`, transformedExpression: `${ans}` },
           FRIENDLY_CHUNKS: { label: `Double ${n} + 1`, explanation: `${n * 2} + 1 = ${ans}.`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'near-double-off-by-one',
+        diagnoseMisconception: () => 'counted-only-perimeter',
       };
     },
     detours: [arrayRowColDetour],
@@ -131,17 +192,17 @@ const g2OaNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Make 10', explanation: `10 + ${b - give} = ${ans}.`, transformedExpression: `10 + ${b - give} = ${ans}` },
           FRIENDLY_CHUNKS: { label: 'Keep Sum Same', explanation: 'Adding 1 & subtracting 1 keeps total equal.', transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'forgot-to-reduce-second-addend',
+        diagnoseMisconception: () => 'counted-only-perimeter',
       };
     },
-    detours: [],
+    detours: [arrayRowColDetour],
   },
   {
     id: 'g2-oa-3',
     title: '2-Step Word Problems Within 100',
     shortLabel: '2-Step Stories',
     standardCode: '2.OA.1',
-    description: 'Solve two-step addition and subtraction word problems within 100.',
+    description: 'Solve one- and two-step addition and subtraction word problems within 100.',
     tutorTip: 'Break the story into Step 1 and Step 2 using a number line or number bond.',
     generateProblem: () => {
       const start = randInt(25, 45);
@@ -166,10 +227,10 @@ const g2OaNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Net Change', explanation: `${gain} - ${lose} = +${gain - lose}.`, transformedExpression: `${start} + ${gain - lose} = ${ans}` },
           FRIENDLY_CHUNKS: { label: 'Friendly Tens', explanation: 'Add tens then ones.', transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'stopped-after-step-one',
+        diagnoseMisconception: () => 'place-value-zero-drop',
       };
     },
-    detours: [],
+    detours: [expandedFormDetour],
   },
   {
     id: 'g2-oa-4',
@@ -200,10 +261,10 @@ const g2OaNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Ones Digit Check', explanation: 'Ends in 0,2,4,6,8 = Even; 1,3,5,7,9 = Odd.', transformedExpression: isEven ? 'EVEN' : 'ODD' },
           FRIENDLY_CHUNKS: { label: 'Equal Teams', explanation: 'Can 2 teams tie?', transformedExpression: isEven ? 'EVEN' : 'ODD' },
         },
-        diagnoseMisconception: () => 'even-odd-digit-confusion',
+        diagnoseMisconception: () => 'counted-only-perimeter',
       };
     },
-    detours: [],
+    detours: [arrayRowColDetour],
   },
   {
     id: 'g2-oa-5',
@@ -234,7 +295,7 @@ const g2OaNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Spot 10s', explanation: cols === 5 ? `2 rows of 5 = 10!` : `Group rows near 10.`, transformedExpression: `${total}` },
           FRIENDLY_CHUNKS: { label: `Skip by ${cols}`, explanation: Array.from({ length: rows }, (_, i) => (i + 1) * cols).join(', '), transformedExpression: `${total}` },
         },
-        diagnoseMisconception: (w) => (Number(w) === rows + cols ? 'counted-only-perimeter' : 'array-skip-count-error'),
+        diagnoseMisconception: () => 'counted-only-perimeter',
       };
     },
     detours: [arrayRowColDetour],
@@ -379,12 +440,12 @@ const g2NbtNodes: CurriculumNode[] = [
         strategies: {
           SPLIT: { label: 'Hundreds First', explanation: `${h1 * 100} vs ${h2 * 100}.`, transformedExpression: `${a} ${sym} ${b}` },
           MAKE_10: { label: 'Tie-Breaker', explanation: h1 === h2 ? 'Hundreds tied → check tens!' : 'Hundreds decide it!', transformedExpression: `${a} ${sym} ${b}` },
-          FRIENDLY_CHUNKS: { label: 'Scale Balance', explanation: 'Larger value tips down.', transformedExpression: `${a} ${sym} ${b}` },
+          FRIENDLY_CHUNKS: { label: 'Scale Balance', explanation: 'Heavier side tips down.', transformedExpression: `${a} ${sym} ${b}` },
         },
-        diagnoseMisconception: () => 'compared-ones-instead-of-hundreds',
+        diagnoseMisconception: () => 'place-value-zero-drop',
       };
     },
-    detours: [],
+    detours: [expandedFormDetour],
   },
   {
     id: 'g2-nbt-4',
@@ -419,17 +480,52 @@ const g2NbtNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Next Decade', explanation: `Jump from ${a} to next 10 first.`, transformedExpression: `${ans}` },
           FRIENDLY_CHUNKS: { label: 'Open Line Jumps', explanation: `${a} + ${tB} = ${a + tB}, + ${oB} = ${ans}.`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'forgot-regrouped-ten',
+        diagnoseMisconception: () => 'place-value-zero-drop',
       };
     },
-    detours: [],
+    detours: [expandedFormDetour],
+  },
+  {
+    id: 'g2-nbt-6a',
+    title: 'Add 3 or 4 Two-Digit Numbers',
+    shortLabel: 'Add 3–4 #s',
+    standardCode: '2.NBT.6',
+    description: 'Add up to four two-digit numbers using friendly Make-10 pairs in the ones and tens!',
+    tutorTip: 'Scan the ones digits first for Make-10 buddies (like 14 + 26 = 40)!',
+    generateProblem: () => {
+      const a = randInt(1, 3) * 10 + 4;
+      const b = randInt(1, 2) * 10 + 6;
+      const c = randInt(1, 3) * 10 + 5;
+      const ans = a + b + c;
+      return {
+        id: uid('prob'),
+        standardCode: '2.NBT.6',
+        prompt: `Spot the Make-10 ones buddies (${a} and ${b})! Add ${a} + ${b} + ${c}:`,
+        expression: `${a} + ${b} + ${c} = ?`,
+        answer: String(ans),
+        choices: buildNumericChoices(ans, [a + b, ans + 10, ans - 10], 20),
+        inputMode: 'number',
+        visualModel: 'number-bond',
+        alternateVisuals: ['number-bond', 'number-line'],
+        visualData: { whole: ans, partA: a + b, partB: c },
+        nextStepPrompt: `Group (${a} + ${b} = ${a + b}) first, then add ${c}!`,
+        hint: `${a} + ${b} = ${a + b}, plus ${c} = ${ans}.`,
+        strategies: {
+          SPLIT: { label: 'Group Buddies', explanation: `4 + 6 = 10 → ${a}+${b}=${a + b}.`, transformedExpression: `${a + b} + ${c}` },
+          MAKE_10: { label: 'Friendly Decade', explanation: `${a + b} is a clean ten!`, transformedExpression: String(ans) },
+          FRIENDLY_CHUNKS: { label: 'Combine', explanation: String(ans), transformedExpression: String(ans) },
+        },
+        diagnoseMisconception: () => 'place-value-zero-drop',
+      };
+    },
+    detours: [expandedFormDetour],
   },
   {
     id: 'g2-nbt-5',
-    title: 'Add Within 1,000 (Expanded Form)',
-    shortLabel: 'Add ≤1000',
+    title: 'Add & Subtract ≤1,000 (Expanded / Open Line)',
+    shortLabel: '± Within 1000',
     standardCode: '2.NBT.7',
-    description: 'Add 3-digit numbers within 1,000 by decomposing hundreds, tens, and ones.',
+    description: 'Add and subtract 3-digit numbers within 1,000 by decomposing hundreds, tens, and ones.',
     tutorTip: 'Add hundreds + hundreds, tens + tens, ones + ones, then recombine!',
     generateProblem: () => {
       const h1 = randInt(1, 4);
@@ -465,44 +561,6 @@ const g2NbtNodes: CurriculumNode[] = [
     detours: [expandedFormDetour],
   },
   {
-    id: 'g2-nbt-6',
-    title: 'Subtract ≤1,000 (Open Number Line)',
-    shortLabel: 'Sub ≤1000',
-    standardCode: '2.NBT.7',
-    description: 'Subtract within 1,000 using open number line jumps or compensation (e.g. 400 - 198).',
-    tutorTip: 'For numbers near 100 (like 198), subtract 200 and add 2 back!',
-    generateProblem: () => {
-      const h = randInt(3, 7);
-      const a = h * 100 + randInt(10, 45);
-      const subH = randInt(1, h - 1);
-      const b = subH * 100 - randInt(2, 5); // e.g., 197, 296
-      const ans = a - b;
-      const friendlyB = subH * 100;
-      const adjust = friendlyB - b;
-      return {
-        id: uid('prob'),
-        standardCode: '2.NBT.7',
-        prompt: `Use Friendly Compensation! ${b} is just ${adjust} away from ${friendlyB}.`,
-        expression: `${a} - ${b} = ?`,
-        answer: String(ans),
-        choices: buildNumericChoices(ans, [a - friendlyB, ans - adjust, ans + 10], 10),
-        inputMode: 'number',
-        visualModel: 'number-line',
-        alternateVisuals: ['number-line', 'base-10'],
-        visualData: { min: ans - 20, max: a + 20, start: a, jumps: [-friendlyB, adjust] },
-        nextStepPrompt: `Subtract ${friendlyB} first (${a - friendlyB}), then add back ${adjust}!`,
-        hint: `${a} - ${friendlyB} = ${a - friendlyB}, plus ${adjust} = ${ans}.`,
-        strategies: {
-          SPLIT: { label: 'Jump Back', explanation: `Subtract ${friendlyB}, then adjust.`, transformedExpression: `${a} - ${friendlyB} + ${adjust}` },
-          MAKE_10: { label: `Benchmark ${friendlyB}`, explanation: `Round ${b} up to ${friendlyB}.`, transformedExpression: `${a - friendlyB} + ${adjust} = ${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Count Up', explanation: `From ${b} to ${friendlyB} (+${adjust}) to ${a}.`, transformedExpression: `${ans}` },
-        },
-        diagnoseMisconception: () => 'compensation-direction-error',
-      };
-    },
-    detours: [],
-  },
-  {
     id: 'g2-nbt-7',
     title: 'Mentally ±10 or ±100 (100–900)',
     shortLabel: '±10 / ±100',
@@ -531,51 +589,78 @@ const g2NbtNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Place Shift', explanation: `${delta > 0 ? 'Add' : 'Remove'} 1 block.`, transformedExpression: `${ans}` },
           FRIENDLY_CHUNKS: { label: 'Mental Hop', explanation: `${ans}`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'wrong-place-value-shifted',
+        diagnoseMisconception: () => 'place-value-zero-drop',
       };
     },
-    detours: [],
+    detours: [expandedFormDetour],
   },
 ];
 
-const g2MdGNodes: CurriculumNode[] = [
+const g2MdNodes: CurriculumNode[] = [
   {
     id: 'g2-md-1',
-    title: 'Standard Units (in, ft, cm, m)',
+    title: 'Standard Units & Unit Size (in vs cm)',
     shortLabel: 'Units (in/cm)',
-    standardCode: '2.MD.2 / 2.MD.3',
+    standardCode: '2.MD.1 / 2.MD.2',
     description: 'Understand how unit size relates to measurement count (smaller units = more iterations).',
     tutorTip: 'Since 1 cm is smaller than 1 inch, it takes MORE centimeters than inches to measure the same object.',
-    generateProblem: () => {
-      return {
-        id: uid('prob'),
-        standardCode: '2.MD.2',
-        prompt: 'A keyboard is measured in INCHES and in CENTIMETERS. Which unit gives a LARGER number?',
-        expression: 'Inches vs Centimeters',
-        answer: 'Centimeters (smaller unit)',
-        choices: ['Centimeters (smaller unit)', 'Inches (larger unit)', 'Both give the exact same number'],
-        inputMode: 'choice',
-        visualModel: 'measurement-ruler',
-        alternateVisuals: ['measurement-ruler'],
-        visualData: { subtype: 'ruler', lengthValue: 10, secondLengthValue: 4, unit: 'cm' },
-        nextStepPrompt: 'Smaller units take MORE copies to cover the same length!',
-        hint: '1 cm < 1 inch, so you need MORE centimeters.',
-        strategies: {
-          SPLIT: { label: 'Unit Size', explanation: 'Smaller unit → larger count.', transformedExpression: 'cm < in → more cm' },
-          MAKE_10: { label: 'Benchmark', explanation: '1 in ≈ 2.5 cm.', transformedExpression: 'Centimeters (smaller unit)' },
-          FRIENDLY_CHUNKS: { label: 'Visual Check', explanation: 'Count the smaller ticks.', transformedExpression: 'Centimeters (smaller unit)' },
-        },
-        diagnoseMisconception: () => 'bigger-unit-bigger-number-trap',
-      };
-    },
-    detours: [],
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '2.MD.2',
+      prompt: 'A keyboard is measured in INCHES and in CENTIMETERS. Which unit gives a LARGER number?',
+      expression: 'Inches vs Centimeters',
+      answer: 'Centimeters (smaller unit)',
+      choices: ['Centimeters (smaller unit)', 'Inches (larger unit)', 'Both give the exact same number'],
+      inputMode: 'choice',
+      visualModel: 'measurement-ruler',
+      alternateVisuals: ['measurement-ruler'],
+      visualData: { subtype: 'ruler', lengthValue: 10, secondLengthValue: 4, unit: 'cm' },
+      nextStepPrompt: 'Smaller units take MORE copies to cover the same length!',
+      hint: '1 cm < 1 inch, so you need MORE centimeters.',
+      strategies: {
+        SPLIT: { label: 'Unit Size', explanation: 'Smaller unit → larger count.', transformedExpression: 'cm < in → more cm' },
+        MAKE_10: { label: 'Benchmark', explanation: '1 in ≈ 2.5 cm.', transformedExpression: 'Centimeters (smaller unit)' },
+        FRIENDLY_CHUNKS: { label: 'Visual Check', explanation: 'Count the smaller ticks.', transformedExpression: 'Centimeters (smaller unit)' },
+      },
+      diagnoseMisconception: () => 'counted-coin-quantity-not-value',
+    }),
+    detours: [moneyValueDetour],
   },
   {
     id: 'g2-md-2',
-    title: 'Length Difference Problems',
+    title: 'Estimate Lengths (in, ft, cm, m)',
+    shortLabel: 'Estimate Units',
+    standardCode: '2.MD.3',
+    description: 'Estimate lengths using units of inches, feet, centimeters, and meters.',
+    tutorTip: '1 cm ≈ width of a pinky finger; 1 inch ≈ thumb knuckle; 1 meter ≈ doorway width!',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '2.MD.3',
+      prompt: 'Which is the best ESTIMATE for the height of a classroom door?',
+      expression: 'Door Height ≈ ?',
+      answer: '2 meters',
+      choices: ['2 meters', '2 centimeters', '2 inches', '200 feet'],
+      inputMode: 'choice',
+      visualModel: 'measurement-ruler',
+      alternateVisuals: ['measurement-ruler'],
+      visualData: { subtype: 'ruler', lengthValue: 2, unit: 'm' },
+      nextStepPrompt: 'A meter stick is about 3 feet—a door is about 2 meter sticks tall!',
+      hint: '2 cm and 2 in are tiny; 200 ft is a skyscraper. A door is about 2 meters!',
+      strategies: {
+        SPLIT: { label: 'Benchmark', explanation: '1 meter ≈ 1 big step.', transformedExpression: '2 meters' },
+        MAKE_10: { label: 'Eliminate', explanation: 'Too tiny (cm/in) vs too huge (200 ft).', transformedExpression: '2 meters' },
+        FRIENDLY_CHUNKS: { label: 'Best Unit', explanation: '2 meters', transformedExpression: '2 meters' },
+      },
+      diagnoseMisconception: () => 'counted-coin-quantity-not-value',
+    }),
+    detours: [moneyValueDetour],
+  },
+  {
+    id: 'g2-md-3',
+    title: 'Length Difference & Number Line ±',
     shortLabel: 'Length Diff',
-    standardCode: '2.MD.4 / 2.MD.5',
-    description: 'Measure and compute how much longer one object is than another in standard units.',
+    standardCode: '2.MD.4 / 2.MD.5 / 2.MD.6',
+    description: 'Find how much longer one object is than another and represent sums/differences on a number line.',
     tutorTip: 'Use an open number line to find the gap between two lengths!',
     generateProblem: () => {
       const a = randInt(28, 52);
@@ -600,14 +685,14 @@ const g2MdGNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Bridge to 10', explanation: `Jump from ${b} to next 10, then to ${a}.`, transformedExpression: `${diff}` },
           FRIENDLY_CHUNKS: { label: 'Count Up', explanation: `${b} → ${a} is +${diff}.`, transformedExpression: `${diff}` },
         },
-        diagnoseMisconception: () => 'added-instead-of-compared',
+        diagnoseMisconception: () => 'place-value-zero-drop',
       };
     },
-    detours: [],
+    detours: [expandedFormDetour],
   },
   {
-    id: 'g2-md-3',
-    title: 'Time to Nearest 5 Minutes',
+    id: 'g2-md-4',
+    title: 'Time to Nearest 5 Minutes (a.m./p.m.)',
     shortLabel: 'Time (5 min)',
     standardCode: '2.MD.7',
     description: 'Tell and write time from analog and digital clocks to the nearest 5 minutes.',
@@ -641,13 +726,13 @@ const g2MdGNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Quarter Anchors', explanation: '3 = :15, 6 = :30, 9 = :45.', transformedExpression: ans },
           FRIENDLY_CHUNKS: { label: 'Skip by 5s', explanation: `${minStep} × 5 = ${minute}.`, transformedExpression: ans },
         },
-        diagnoseMisconception: () => 'read-minute-hand-as-ones',
+        diagnoseMisconception: () => 'counted-coin-quantity-not-value',
       };
     },
-    detours: [],
+    detours: [moneyValueDetour],
   },
   {
-    id: 'g2-md-4',
+    id: 'g2-md-5',
     title: 'Money Word Problems ($, ¢)',
     shortLabel: 'Money ($, ¢)',
     standardCode: '2.MD.8',
@@ -684,10 +769,10 @@ const g2MdGNodes: CurriculumNode[] = [
         diagnoseMisconception: () => 'counted-coin-quantity-not-value',
       };
     },
-    detours: [],
+    detours: [moneyValueDetour],
   },
   {
-    id: 'g2-md-5',
+    id: 'g2-md-6',
     title: 'Line Plots & Measurement Data',
     shortLabel: 'Line Plots',
     standardCode: '2.MD.9',
@@ -716,18 +801,155 @@ const g2MdGNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Range on Line', explanation: 'Count spaces from 3 to 7.', transformedExpression: '4' },
           FRIENDLY_CHUNKS: { label: 'Mode vs Range', explanation: '5 is most common, 7-3 is range.', transformedExpression: '4' },
         },
-        diagnoseMisconception: () => 'counted-total-xs-instead-of-range',
+        diagnoseMisconception: () => 'counted-coin-quantity-not-value',
       };
     },
-    detours: [],
+    detours: [moneyValueDetour],
   },
   {
+    id: 'g2-md-7',
+    title: 'Bar Graphs & Picture Graphs',
+    shortLabel: 'Bar Graphs',
+    standardCode: '2.MD.10',
+    description: 'Solve put-together, take-apart, and compare problems using bar graphs up to 4 categories.',
+    tutorTip: 'Read each bar value carefully, then add or subtract!',
+    generateProblem: () => {
+      const a = randInt(8, 14);
+      const b = randInt(3, 7);
+      const diff = a - b;
+      return {
+        id: uid('prob'),
+        standardCode: '2.MD.10',
+        prompt: `On a bar graph, Red Team has ${a} points and Blue Team has ${b} points. How many FEWER points does Blue Team have?`,
+        expression: `${a} - ${b} = ?`,
+        answer: String(diff),
+        choices: buildNumericChoices(diff, [a + b, b, diff + 2], 1),
+        inputMode: 'number',
+        visualModel: 'number-bond',
+        alternateVisuals: ['number-bond', 'balance-scale'],
+        visualData: { whole: a, partA: b, partB: diff },
+        nextStepPrompt: `Find the gap between ${b} and ${a}.`,
+        hint: `${a} - ${b} = ${diff} fewer points.`,
+        strategies: {
+          SPLIT: { label: 'Compare Bars', explanation: `${a} - ${b}.`, transformedExpression: String(diff) },
+          MAKE_10: { label: 'Bridge 10', explanation: `${b} → 10 → ${a}.`, transformedExpression: String(diff) },
+          FRIENDLY_CHUNKS: { label: 'Count Up', explanation: String(diff), transformedExpression: String(diff) },
+        },
+        diagnoseMisconception: () => 'place-value-zero-drop',
+      };
+    },
+    detours: [expandedFormDetour],
+  },
+];
+
+const g2GNodes: CurriculumNode[] = [
+  {
     id: 'g2-g-1',
-    title: 'Halves, Thirds & Fourths',
-    shortLabel: 'Thirds & More',
+    title: 'Identify Shapes by Angles & Faces',
+    shortLabel: 'Polygons & Cubes',
+    standardCode: '2.G.1',
+    description: 'Identify triangles (3), quadrilaterals (4), pentagons (5), hexagons (6), and cubes (6 equal faces).',
+    tutorTip: 'Prefix trick: Tri=3, Quad=4, Penta=5, Hexa=6!',
+    generateProblem: () => {
+      const shapes = [
+        { name: 'Pentagon', sides: 5 },
+        { name: 'Hexagon', sides: 6 },
+        { name: 'Quadrilateral', sides: 4 },
+      ];
+      const item = pickRandom(shapes);
+      return {
+        id: uid('prob'),
+        standardCode: '2.G.1',
+        prompt: `Which 2D polygon has ${item.sides} sides and ${item.sides} angles?`,
+        expression: `${item.sides} sides / ${item.sides} angles = ?`,
+        answer: item.name,
+        choices: ['Triangle', 'Quadrilateral', 'Pentagon', 'Hexagon'],
+        inputMode: 'choice',
+        visualModel: 'shape-composer',
+        alternateVisuals: ['shape-composer'],
+        visualData: { subtype: 'shapes', shapeNames: [item.name === 'Hexagon' ? 'Hexagon' : 'Rectangle'] },
+        nextStepPrompt: `Count the sides/angles (${item.sides}).`,
+        hint: `A ${item.name} has ${item.sides} sides and ${item.sides} angles!`,
+        strategies: {
+          SPLIT: { label: 'Prefix Match', explanation: 'Tri=3, Quad=4, Penta=5, Hexa=6.', transformedExpression: item.name },
+          MAKE_10: { label: 'Count Angles', explanation: `${item.sides} corners.`, transformedExpression: item.name },
+          FRIENDLY_CHUNKS: { label: 'Polygon', explanation: item.name, transformedExpression: item.name },
+        },
+        diagnoseMisconception: () => 'shape-attribute-count-error',
+      };
+    },
+    detours: [shapeFacesDetour],
+  },
+  {
+    id: 'g2-g-2',
+    title: 'Cubes: 6 Equal Square Faces',
+    shortLabel: 'Cube Faces',
+    standardCode: '2.G.1',
+    description: 'Recognize a cube as a 3D solid with 6 equal square faces.',
+    tutorTip: 'Think of a number die: 6 equal square faces (top, bottom, front, back, left, right)!',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '2.G.1',
+      prompt: 'How many EQUAL square faces does a 3D Cube have?',
+      expression: 'Cube faces = ?',
+      answer: '6',
+      choices: ['6', '4', '8', '12'],
+      inputMode: 'choice',
+      visualModel: 'shape-composer',
+      alternateVisuals: ['shape-composer'],
+      visualData: { subtype: 'shapes', shapeNames: ['Cube'] },
+      nextStepPrompt: 'Count top, bottom, and the 4 side walls of a cube.',
+      hint: 'A cube has 6 equal square faces!',
+      strategies: {
+        SPLIT: { label: 'Top/Bot + Sides', explanation: '2 (top/bottom) + 4 (sides) = 6.', transformedExpression: '6' },
+        MAKE_10: { label: 'Die Faces', explanation: 'A standard die is numbered 1–6.', transformedExpression: '6' },
+        FRIENDLY_CHUNKS: { label: 'Cube', explanation: '6 square faces.', transformedExpression: '6' },
+      },
+      diagnoseMisconception: () => 'shape-attribute-count-error',
+    }),
+    detours: [shapeFacesDetour],
+  },
+  {
+    id: 'g2-g-3',
+    title: 'Partition Rectangle into Squares',
+    shortLabel: 'Tile Rectangle',
+    standardCode: '2.G.2',
+    description: 'Partition a rectangle into rows and columns of same-size squares and count to find the total.',
+    tutorTip: 'This connects geometry directly to rectangular arrays and Grade 3 area!',
+    generateProblem: () => {
+      const r = randInt(2, 4);
+      const c = randInt(3, 5);
+      const total = r * c;
+      return {
+        id: uid('prob'),
+        standardCode: '2.G.2',
+        prompt: `A rectangle is partitioned into ${r} rows and ${c} columns of same-size squares. Total squares?`,
+        expression: `${r} rows × ${c} cols = ? squares`,
+        answer: String(total),
+        choices: buildNumericChoices(total, [r + c, total + c, total - 1], 2),
+        inputMode: 'number',
+        visualModel: 'array-grid',
+        alternateVisuals: ['array-grid'],
+        visualData: { rows: r, cols: c },
+        nextStepPrompt: `Add ${c} once for each of the ${r} rows.`,
+        hint: `${Array(r).fill(c).join(' + ')} = ${total} squares.`,
+        strategies: {
+          SPLIT: { label: 'Row Sum', explanation: Array(r).fill(c).join(' + '), transformedExpression: String(total) },
+          MAKE_10: { label: 'Skip-Count', explanation: `Count by ${c}s.`, transformedExpression: String(total) },
+          FRIENDLY_CHUNKS: { label: 'Grid Total', explanation: String(total), transformedExpression: String(total) },
+        },
+        diagnoseMisconception: () => 'counted-only-perimeter',
+      };
+    },
+    detours: [arrayRowColDetour],
+  },
+  {
+    id: 'g2-g-4',
+    title: 'Partition into Halves, Thirds & Fourths',
+    shortLabel: 'Halves/3rds/4ths',
     standardCode: '2.G.3',
-    description: 'Partition circles and rectangles into 2, 3, or 4 equal shares and describe the whole (3 thirds = 1 whole).',
-    tutorTip: 'Highlight that equal shares of identical wholes do NOT have to have the same shape!',
+    description: 'Partition circles and rectangles into 2, 3, or 4 equal shares and describe the whole.',
+    tutorTip: 'Two halves = 1 whole; three thirds = 1 whole; four fourths = 1 whole!',
     generateProblem: () => {
       const denom = pickRandom([2, 3, 4]);
       const name = denom === 2 ? 'halves' : denom === 3 ? 'thirds' : 'fourths';
@@ -750,10 +972,72 @@ const g2MdGNodes: CurriculumNode[] = [
           MAKE_10: { label: '1 Whole', explanation: `Numerator = Denominator = ${denom}.`, transformedExpression: String(denom) },
           FRIENDLY_CHUNKS: { label: 'Share Name', explanation: `${name} means ${denom} parts.`, transformedExpression: String(denom) },
         },
-        diagnoseMisconception: () => 'fraction-whole-count-error',
+        diagnoseMisconception: () => 'shape-attribute-count-error',
       };
     },
-    detours: [],
+    detours: [shapeFacesDetour],
+  },
+  {
+    id: 'g2-g-5',
+    title: 'Identify Thirds (1/3 & 2/3)',
+    shortLabel: 'Thirds',
+    standardCode: '2.G.3',
+    description: 'Describe shares of a partitioned shape using the words thirds and a third of.',
+    tutorTip: '3 equal shares = thirds; 1 lit share = a third of the whole.',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '2.G.3',
+      prompt: 'This rectangle is split into 3 equal shares, and 1 share is lit. What is the lit share called?',
+      expression: '1 of 3 equal shares = ?',
+      answer: 'One third',
+      choices: ['One third', 'One half', 'One fourth', 'Three wholes'],
+      inputMode: 'choice',
+      visualModel: 'fraction-bar',
+      alternateVisuals: ['fraction-bar'],
+      visualData: { numerator: 1, denominator: 3, shape: 'rectangle' },
+      nextStepPrompt: 'Count the 3 equal shares in the bar.',
+      hint: '1 out of 3 equal shares is One third (1/3).',
+      strategies: {
+        SPLIT: { label: '3 Equal Shares', explanation: '3 shares = thirds.', transformedExpression: '1/3' },
+        MAKE_10: { label: 'Whole = 3/3', explanation: '3 thirds make 1 whole.', transformedExpression: 'One third' },
+        FRIENDLY_CHUNKS: { label: 'Name Share', explanation: 'One third', transformedExpression: 'One third' },
+      },
+      diagnoseMisconception: () => 'shape-attribute-count-error',
+    }),
+    detours: [shapeFacesDetour],
+  },
+  {
+    id: 'g2-g-6',
+    title: 'Equal Shares, Different Shapes',
+    shortLabel: 'Same Area Share',
+    standardCode: '2.G.3',
+    description: 'Recognize that equal shares of identical wholes need not have the same shape.',
+    tutorTip: 'Cutting a square vertically vs diagonally into 2 halves gives different shapes with the SAME area!',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '2.G.3',
+      prompt: 'Square A is cut down the middle into 2 rectangles (halves). Square B (same size) is cut diagonally into 2 triangles (halves). Do 1/2 of A and 1/2 of B have the SAME area?',
+      expression: 'Different-shaped halves of identical wholes?',
+      answer: 'YES — equal shares of identical wholes have equal area',
+      choices: [
+        'YES — equal shares of identical wholes have equal area',
+        'NO — rectangles are always bigger than triangles',
+        'NO — only identical shapes can be halves',
+      ],
+      inputMode: 'choice',
+      visualModel: 'fraction-bar',
+      alternateVisuals: ['fraction-bar'],
+      visualData: { numerator: 1, denominator: 2, shape: 'rectangle' },
+      nextStepPrompt: 'Both wholes are identical, and both are split into 2 equal halves!',
+      hint: 'Equal shares of identical wholes do NOT have to be the same shape!',
+      strategies: {
+        SPLIT: { label: 'Same Whole', explanation: 'Both squares have the same area.', transformedExpression: '1/2 = 1/2' },
+        MAKE_10: { label: '2 Equal Parts', explanation: 'Half of identical wholes are equal.', transformedExpression: 'YES' },
+        FRIENDLY_CHUNKS: { label: 'Concept', explanation: 'Shape can differ, area is equal.', transformedExpression: 'YES' },
+      },
+      diagnoseMisconception: () => 'shape-attribute-count-error',
+    }),
+    detours: [shapeFacesDetour],
   },
 ];
 
@@ -768,22 +1052,29 @@ export const grade2Curriculum: GradeCurriculum = {
       id: '2.OA',
       code: '2.OA',
       name: 'Operations & Algebraic Thinking',
-      description: 'Fluency within 20 via near-doubles & compensation, even/odd pairing, and 5×5 rectangular arrays.',
+      description: 'Fluency within 20 via near-doubles & compensation, 2-step stories, even/odd, and 5×5 arrays.',
       nodes: g2OaNodes,
     },
     {
       id: '2.NBT',
       code: '2.NBT',
       name: 'Number & Operations in Base Ten',
-      description: '3-digit place value, skip-counting by 5s/10s/100s, and adding/subtracting within 1,000 via decomposition.',
+      description: '3-digit place value, skip-counting by 5s/10s/100s, adding up to four 2-digit #s, and ± within 1,000.',
       nodes: g2NbtNodes,
     },
     {
-      id: '2.MD_G',
-      code: '2.MD / 2.G',
-      name: 'Measurement, Money & Fractions',
-      description: 'Standard units (in, cm), nearest 5-minute clocks, money ($, ¢), line plots, and halves/thirds/fourths.',
-      nodes: g2MdGNodes,
+      id: '2.MD',
+      code: '2.MD',
+      name: 'Measurement, Time, Money & Data',
+      description: 'Standard units (in/ft/cm/m), length diffs, 5-min clocks, money ($, ¢), line plots, and bar graphs.',
+      nodes: g2MdNodes,
+    },
+    {
+      id: '2.G',
+      code: '2.G',
+      name: 'Geometry & Equal Shares',
+      description: 'Polygons & cubes, tiling rectangles, halves/thirds/fourths, and equal shares of different shapes.',
+      nodes: g2GNodes,
     },
   ],
 };
