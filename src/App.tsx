@@ -100,8 +100,20 @@ function getMultiplier(streak: number): number {
 }
 
 export function App() {
+  // Student Accounts, Profile & Progress Tracker state (only signed-in accounts persist in localStorage)
+  const [accounts, setAccounts] = useState<StudentAccount[]>(() => loadStudentAccounts());
+  const [activeStudentId, setActiveStudentId] = useState<string | null>(() => loadActiveStudentId());
+  const activeStudent = useMemo(
+    () => accounts.find((a) => a.id === activeStudentId) ?? null,
+    [accounts, activeStudentId]
+  );
+
   const [mode, setMode] = useState<GameMode>('LOGIC_TREE');
-  const [grade, setGrade] = useState<GradeId>('1');
+  const [grade, setGrade] = useState<GradeId>(() => {
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    return savedAcc?.progress.lastGrade ?? '1';
+  });
   const gradeData = useMemo(() => getGradeCurriculum(grade), [grade]);
 
   const [domainId, setDomainId] = useState<string>(gradeData.domains[0]?.id ?? '');
@@ -120,14 +132,11 @@ export function App() {
   const [activeDetour, setActiveDetour] = useState<DetourNode | null>(null);
   const [triggeredDetours, setTriggeredDetours] = useState<Record<string, DetourNode>>({});
 
-  // Completed nodes persisted in localStorage
+  // Completed nodes: loaded from signed-in student's own profile, or empty for guests (resets on leave)
   const [completedNodeIds, setCompletedNodeIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.COMPLETED);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    return savedAcc ? savedAcc.progress.completedNodeIds : [];
   });
 
   // Problem & Interaction state
@@ -141,15 +150,24 @@ export function App() {
   // Score, Streak & Math Rush 90s state
   const [score, setScore] = useState<number>(0);
   const [streak, setStreak] = useState<number>(0);
-  const [bestStreak, setBestStreak] = useState<number>(0);
+  const [bestStreak, setBestStreak] = useState<number>(() => {
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    return savedAcc ? savedAcc.progress.bestStreak : 0;
+  });
   const [timeLeft, setTimeLeft] = useState<number>(90);
   const [rushActive, setRushActive] = useState<boolean>(false);
   const [rushFinished, setRushFinished] = useState<boolean>(false);
-  const [playerName, setPlayerName] = useState<string>('Player 1');
+  const [playerName, setPlayerName] = useState<string>(() => {
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    return savedAcc ? savedAcc.name : 'Guest';
+  });
 
   const [bestScore, setBestScore] = useState<number>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.BEST_SCORE);
-    return saved ? Number(saved) : 0;
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    return savedAcc ? savedAcc.progress.bestScore : 0;
   });
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => {
@@ -162,12 +180,9 @@ export function App() {
   });
 
   const [misconceptions, setMisconceptions] = useState<MisconceptionLogEntry[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.MISCONCEPTIONS);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    return savedAcc ? savedAcc.progress.misconceptions : [];
   });
 
   // Tutor tools
@@ -175,7 +190,7 @@ export function App() {
   const [showHint, setShowHint] = useState<boolean>(false);
   const [reportOpen, setReportOpen] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
-  const [signInOpen, setSignInOpen] = useState<boolean>(false);
+  const [signInOpen, setSignInOpen] = useState<boolean>(() => !loadActiveStudentId());
   const [profileOpen, setProfileOpen] = useState<boolean>(false);
   const [progressOpen, setProgressOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
@@ -183,30 +198,18 @@ export function App() {
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
   const [tutorDraw, setTutorDraw] = useState<boolean>(false);
 
-  // Student Accounts, Profile & Progress Tracker state
-  const [accounts, setAccounts] = useState<StudentAccount[]>(() => loadStudentAccounts());
-  const [activeStudentId, setActiveStudentId] = useState<string | null>(() => loadActiveStudentId());
-  const activeStudent = useMemo(
-    () => accounts.find((a) => a.id === activeStudentId) ?? null,
-    [accounts, activeStudentId]
-  );
-
   // Character Choice (Young Boy or Young Girl) & Neurodivergent Support
   const [character, setCharacter] = useState<CharacterChoice>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.CHARACTER);
-    return saved === 'girl' ? 'girl' : 'boy';
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    if (savedAcc) return savedAcc.profile.avatar.base === 'girl' ? 'girl' : 'boy';
+    return 'boy';
   });
-  const [guestProfile, setGuestProfile] = useState<StudentProfile>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.GUEST_PROFILE);
-      return saved ? JSON.parse(saved) : defaultProfile('boy');
-    } catch {
-      return defaultProfile('boy');
-    }
-  });
+  const [guestProfile, setGuestProfile] = useState<StudentProfile>(() => defaultProfile('boy'));
   const [problemsSolved, setProblemsSolved] = useState<number>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.PROBLEMS_SOLVED);
-    return saved ? Number(saved) : 0;
+    const savedId = loadActiveStudentId();
+    const savedAcc = savedId ? loadStudentAccounts().find((a) => a.id === savedId) : null;
+    return savedAcc ? savedAcc.progress.problemsSolved : 0;
   });
   const currentAvatar = activeStudent?.profile.avatar ?? guestProfile.avatar;
   const [accessProfile, setAccessProfile] = useState<AccessProfile>(() => {
@@ -223,22 +226,10 @@ export function App() {
     // Live step log panel removed; hook kept as no-op for child callbacks
   }, []);
 
-  // Persist completed nodes, misconceptions, leaderboard
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.COMPLETED, JSON.stringify(completedNodeIds));
-  }, [completedNodeIds]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.MISCONCEPTIONS, JSON.stringify(misconceptions));
-  }, [misconceptions]);
-
+  // Persist leaderboard, accessibility, and signed-in student accounts only (guest progress resets on leave)
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(leaderboard));
   }, [leaderboard]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CHARACTER, character);
-  }, [character]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.ACCESS_PROFILE, JSON.stringify(accessProfile));
@@ -251,14 +242,6 @@ export function App() {
   useEffect(() => {
     saveActiveStudentId(activeStudentId);
   }, [activeStudentId]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.GUEST_PROFILE, JSON.stringify(guestProfile));
-  }, [guestProfile]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.PROBLEMS_SOLVED, String(problemsSolved));
-  }, [problemsSolved]);
 
   // Sync active student's progress automatically whenever progress state changes
   useEffect(() => {
@@ -371,7 +354,6 @@ export function App() {
       appendLog('RUSH END', `Time up! Final Score: ${score} pts`, 'amber');
       if (score > bestScore) {
         setBestScore(score);
-        localStorage.setItem(STORAGE_KEYS.BEST_SCORE, String(score));
       }
       if (score > 0) {
         const newEntry: LeaderboardEntry = {
@@ -613,20 +595,20 @@ export function App() {
         passcode: params.passcode,
         initialAvatarBase: character,
         initialProgress: {
-          completedNodeIds,
-          bestScore,
-          bestStreak,
-          problemsSolved,
-          misconceptions,
+          completedNodeIds: [],
+          bestScore: 0,
+          bestStreak: 0,
+          problemsSolved: 0,
+          misconceptions: [],
           lastGrade: grade,
         },
       });
       setAccounts((prev) => [...prev, created]);
       setActiveStudentId(created.id);
-      setPlayerName(created.name);
+      applyStudentState(created);
       return { ok: true };
     },
-    [accounts, applyStudentState, character, completedNodeIds, bestScore, bestStreak, problemsSolved, misconceptions, grade]
+    [accounts, applyStudentState, character, grade]
   );
 
   const handleSwitchAccount = useCallback(
@@ -641,8 +623,22 @@ export function App() {
 
   const handleSignOut = useCallback(() => {
     setActiveStudentId(null);
-    setPlayerName('Player 1');
-  }, []);
+    setPlayerName('Guest');
+    setCompletedNodeIds([]);
+    setBestScore(0);
+    setBestStreak(0);
+    setProblemsSolved(0);
+    setMisconceptions([]);
+    setScore(0);
+    setStreak(0);
+    setActiveDetour(null);
+    setTriggeredDetours({});
+    setGuestProfile(defaultProfile('boy'));
+    setCharacter('boy');
+    if (domainData?.nodes[0]) {
+      setCurrentNodeId(domainData.nodes[0].id);
+    }
+  }, [domainData]);
 
   const handleSaveProfile = useCallback(
     (newName: string, newProfile: StudentProfile) => {
@@ -702,6 +698,19 @@ export function App() {
             <span className="px-1.5 py-0.5 rounded bg-[#090d16] border border-cyber-border font-math text-[11px] text-cyber-cyan font-bold">
               {score}
             </span>
+            <button
+              type="button"
+              onClick={() => setSignInOpen(true)}
+              aria-label="Open Student Sign-In"
+              className={`px-2 py-1 rounded border text-[10px] font-math font-bold flex items-center gap-1 ${
+                activeStudent
+                  ? 'border-cyber-cyan/60 bg-cyber-cyan/15 text-cyber-cyan'
+                  : 'border-cyber-amber bg-cyber-amber/20 text-cyber-amber'
+              }`}
+            >
+              {activeStudent ? <User className="w-3 h-3" /> : <LogIn className="w-3 h-3" />}
+              {activeStudent ? activeStudent.name.split(' ')[0] : 'SIGN IN'}
+            </button>
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}

@@ -228,6 +228,16 @@ export const SignInModal: React.FC<SignInModalProps> = ({
             </p>
           </form>
 
+          {!activeStudent && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2 rounded-xl border border-cyber-border bg-[#090d16] hover:border-cyber-amber/60 text-xs font-math text-cyber-muted hover:text-white transition"
+            >
+              Continue as Guest (temporary — progress resets when you leave)
+            </button>
+          )}
+
           {/* Saved Students Switcher */}
           {accounts.length > 0 && (
             <div className="pt-3 border-t border-cyber-border">
