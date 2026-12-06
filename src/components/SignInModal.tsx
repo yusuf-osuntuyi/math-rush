@@ -71,7 +71,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
 
     if (mode === 'create' && !existing) {
       if (!trimmedName) {
-        setError('Please enter your student name (e.g., Yusuf Osuntuyi).');
+        setError('Please enter your student name (e.g., John Smith).');
         return;
       }
       if (!passwordCheck.valid) {
@@ -208,7 +208,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., Yusuf Osuntuyi"
+                  placeholder="e.g., John Smith"
                   maxLength={28}
                   className="w-full rounded-lg border border-cyber-border bg-[#090d16] px-3 py-2 text-sm font-math text-white focus:border-cyber-cyan outline-none"
                 />
