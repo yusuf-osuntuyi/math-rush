@@ -237,28 +237,72 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
             </div>
 
             <div className="flex-1 w-full space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 {activeStudent ? (
-                  <span className="text-[11px] font-math text-cyber-cyan flex items-center gap-1">
-                    <UserCheck className="w-3.5 h-3.5" />
-                    Signed in as {activeStudent.email}
+                  <span className="text-[11px] font-math text-cyber-cyan flex items-center gap-1 min-w-0 truncate">
+                    <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{activeStudent.email}</span>
                   </span>
                 ) : (
                   <span className="text-[11px] font-math text-cyber-amber">
                     Playing as Guest (local only)
                   </span>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenSignIn();
-                  }}
-                  className="px-2.5 py-1 rounded-lg border border-cyber-cyan/50 bg-cyber-cyan/10 text-cyber-cyan text-[11px] font-math font-bold flex items-center gap-1 hover:bg-cyber-cyan/20"
-                >
-                  <LogIn className="w-3 h-3" />
-                  {activeStudent ? 'Switch Account' : 'Sign In'}
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenSignIn();
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-cyber-cyan/50 bg-cyber-cyan/10 text-cyber-cyan text-[11px] font-math font-bold flex items-center gap-1 hover:bg-cyber-cyan/20"
+                  >
+                    <LogIn className="w-3 h-3" />
+                    {activeStudent ? 'Switch Account' : 'Sign In'}
+                  </button>
+                  {activeStudent ? (
+                    confirmRemoveId === activeStudent.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRemoveAccount(activeStudent.id);
+                            setConfirmRemoveId(null);
+                            onClose();
+                          }}
+                          className="px-2 py-1 rounded-lg bg-cyber-coral text-[#090d16] text-[11px] font-math font-bold"
+                        >
+                          Confirm?
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveId(null)}
+                          className="px-2 py-1 rounded-lg border border-cyber-border text-cyber-muted text-[11px] font-math"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRemoveId(activeStudent.id)}
+                        className="px-2.5 py-1 rounded-lg border border-cyber-coral/50 bg-cyber-coral/10 text-cyber-coral text-[11px] font-math font-bold flex items-center gap-1 hover:bg-cyber-coral/20"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Remove Account
+                      </button>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setModalTab('accounts')}
+                      className="px-2.5 py-1 rounded-lg border border-cyber-coral/50 bg-cyber-coral/10 text-cyber-coral text-[11px] font-math font-bold flex items-center gap-1 hover:bg-cyber-coral/20"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Remove Account
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div>
