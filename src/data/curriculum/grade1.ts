@@ -71,75 +71,160 @@ const equalSignDetour: DetourNode = {
   },
 };
 
+const placeValueTensDetour: DetourNode = {
+  id: 'g1-detour-tens-ones',
+  misconceptionId: 'digit-reversal',
+  title: 'Detour: Tens Rods vs. Ones Cubes',
+  misconceptionLabel: 'Swapped tens and ones digits or added tens to ones',
+  description: 'Count 10-rods for the tens digit and unit cubes for the ones digit.',
+  standardCode: '1.NBT.2',
+  generateProblem: () => {
+    const t = randInt(2, 5);
+    const o = randInt(1, 7);
+    const val = t * 10 + o;
+    return {
+      id: uid('prob'),
+      standardCode: '1.NBT.2',
+      prompt: `Count the 10-rods (${t} tens = ${t * 10}) and unit cubes (${o} ones). What number is it?`,
+      expression: `${t} tens + ${o} ones = ?`,
+      answer: String(val),
+      choices: [String(val), String(o * 10 + t), String(t + o), String(val + 10)],
+      inputMode: 'choice',
+      visualModel: 'base-10',
+      alternateVisuals: ['base-10'],
+      visualData: { tens: t, ones: o },
+      nextStepPrompt: `${t} tens = ${t * 10}, plus ${o} ones.`,
+      hint: `${t * 10} + ${o} = ${val} (NOT ${o * 10 + t}!).`,
+      strategies: {
+        SPLIT: { label: 'Expanded Form', explanation: `${t * 10} + ${o}.`, transformedExpression: String(val) },
+        MAKE_10: { label: 'Tens First', explanation: `${t} rods of 10.`, transformedExpression: String(val) },
+        FRIENDLY_CHUNKS: { label: 'Place Value', explanation: `${t} in tens, ${o} in ones.`, transformedExpression: String(val) },
+      },
+    };
+  },
+};
+
+const clockHandsDetour: DetourNode = {
+  id: 'g1-detour-clock',
+  misconceptionId: 'swapped-hour-minute-hands',
+  title: 'Detour: Short Hour Hand vs. Long Minute Hand',
+  misconceptionLabel: 'Swapped hour and minute hands on the analog clock',
+  description: 'The short amber hand tells the HOUR; the long cyan hand at 12 means :00 and at 6 means :30.',
+  standardCode: '1.MD.3',
+  generateProblem: () => {
+    const hour = randInt(2, 9);
+    return {
+      id: uid('prob'),
+      standardCode: '1.MD.3',
+      prompt: `The SHORT amber hand points at ${hour}. The LONG cyan hand points straight up at 12 (:00). What time is it?`,
+      expression: 'Short = ' + hour + ', Long = 12 → ?',
+      answer: `${hour}:00`,
+      choices: [`${hour}:00`, `12:0${hour}`, `${hour}:30`, `${hour + 1}:00`],
+      inputMode: 'choice',
+      visualModel: 'measurement-ruler',
+      alternateVisuals: ['measurement-ruler'],
+      visualData: { subtype: 'clock', hour, minute: 0 },
+      nextStepPrompt: 'Read the short amber hand first!',
+      hint: `Short hand at ${hour}, long hand at 12 = ${hour}:00.`,
+      strategies: {
+        SPLIT: { label: 'Short = Hour', explanation: `Amber hand = ${hour}.`, transformedExpression: `${hour}:00` },
+        MAKE_10: { label: 'Top = :00', explanation: '12 at top means o’clock (:00).', transformedExpression: `${hour}:00` },
+        FRIENDLY_CHUNKS: { label: 'Read Clock', explanation: `${hour}:00`, transformedExpression: `${hour}:00` },
+      },
+    };
+  },
+};
+
+const fractionSharesDetour: DetourNode = {
+  id: 'g1-detour-shares',
+  misconceptionId: 'fraction-share-name-error',
+  title: 'Detour: More Equal Shares = Smaller Pieces',
+  misconceptionLabel: 'Thought fourths are bigger than halves because 4 > 2',
+  description: 'Splitting the same whole into 4 fourths makes smaller pieces than splitting it into 2 halves.',
+  standardCode: '1.G.3',
+  generateProblem: () => ({
+    id: uid('prob'),
+    standardCode: '1.G.3',
+    prompt: 'Two identical rectangles: one is cut into 2 HALVES, the other into 4 FOURTHS. Which has SMALLER shares?',
+    expression: 'Halves (2) vs Fourths (4) → Smaller?',
+    answer: 'Fourths (4 shares)',
+    choices: ['Fourths (4 shares)', 'Halves (2 shares)', 'Both are the exact same size'],
+    inputMode: 'choice',
+    visualModel: 'fraction-bar',
+    alternateVisuals: ['fraction-bar'],
+    visualData: { numerator: 1, denominator: 4, shape: 'rectangle' },
+    nextStepPrompt: 'Cutting into MORE equal pieces makes EACH piece smaller!',
+    hint: '4 equal cuts make smaller pieces than 2 equal cuts → Fourths!',
+    strategies: {
+      SPLIT: { label: 'Compare Cuts', explanation: '4 cuts vs 2 cuts.', transformedExpression: 'Fourths (4 shares)' },
+      MAKE_10: { label: 'Share Size', explanation: '1/4 < 1/2.', transformedExpression: 'Fourths (4 shares)' },
+      FRIENDLY_CHUNKS: { label: 'More = Smaller', explanation: 'Fourths', transformedExpression: 'Fourths (4 shares)' },
+    },
+  }),
+};
+
 const g1OaNodes: CurriculumNode[] = [
   {
-    id: 'g1-oa-1',
-    title: 'Word Problems Within 20',
-    shortLabel: 'Stories ≤20',
-    standardCode: '1.OA.1',
-    description: 'Solve adding-to, taking-from, and comparing word problems within 20 with unknowns in all positions.',
-    tutorTip: 'Have the student identify if the missing number is a PART or the WHOLE.',
+    id: 'g1-oa-0',
+    title: 'Count On / Count Back Strategy',
+    shortLabel: 'Count On ±2/3',
+    standardCode: '1.OA.5',
+    description: 'Relate counting to addition and subtraction (e.g., counting on 2 to add 2).',
+    tutorTip: 'Start at the LARGER number and hop forward (for +) or backward (for −)!',
     generateProblem: () => {
-      const start = randInt(6, 11);
-      const add = randInt(3, 8);
-      const total = start + add;
+      const a = randInt(7, 14);
+      const b = randInt(2, 3);
+      const ans = a + b;
       return {
         id: uid('prob'),
-        standardCode: '1.OA.1',
-        prompt: `Maya had ${start} tokens. She won some more and now has ${total} tokens. How many did she win?`,
-        expression: `${start} + ? = ${total}`,
-        answer: String(add),
-        choices: buildNumericChoices(add, [total + start, add + 1, Math.max(1, add - 1)], 1),
+        standardCode: '1.OA.5',
+        prompt: `Lock ${a} in your head and count on ${b}!`,
+        expression: `${a} + ${b} = ?`,
+        answer: String(ans),
+        choices: buildNumericChoices(ans, [ans - 1, ans + 1, a], 2),
         inputMode: 'number',
-        visualModel: 'number-bond',
-        alternateVisuals: ['number-bond', 'number-line'],
-        visualData: { whole: total, partA: start, partB: add },
-        nextStepPrompt: `Use Make-10 or count up from ${start} to ${total}.`,
-        hint: `From ${start} to 10 is ${10 - start}, then +${total - 10} more = ${add}.`,
+        visualModel: 'number-line',
+        alternateVisuals: ['number-line', 'ten-frame'],
+        visualData: { min: a - 2, max: ans + 2, start: a, jumps: Array(b).fill(1) },
+        nextStepPrompt: `Say "${a}", then hop +${b} right.`,
+        hint: `${a} + ${b} = ${ans}.`,
         strategies: {
-          SPLIT: { label: 'Part-Whole', explanation: `${total} is the whole, ${start} is one part.`, transformedExpression: `${total} - ${start}` },
-          MAKE_10: { label: 'Bridge via 10', explanation: `${start} → 10 (+${10 - start}), 10 → ${total} (+${total - 10}).`, transformedExpression: `${10 - start} + ${total - 10} = ${add}` },
-          FRIENDLY_CHUNKS: { label: 'Jump on Line', explanation: `Hop from ${start} to ${total}.`, transformedExpression: `${add}` },
+          SPLIT: { label: 'Hop by 1s', explanation: `${a} + ${Array(b).fill(1).join(' + ')}.`, transformedExpression: `${a} → ${ans}` },
+          MAKE_10: { label: '10-Check', explanation: 'See if you cross 10.', transformedExpression: String(ans) },
+          FRIENDLY_CHUNKS: { label: `Count On ${b}`, explanation: String(ans), transformedExpression: String(ans) },
         },
-        diagnoseMisconception: (w) => (Number(w) === total + start ? 'added-instead-of-finding-part' : 'make-ten-split-error'),
+        diagnoseMisconception: () => 'make-ten-split-error',
       };
     },
     detours: [makeTenDetour],
   },
   {
-    id: 'g1-oa-2',
-    title: 'Add 3 Numbers (Make 10 First)',
-    shortLabel: '3-Addend 10',
-    standardCode: '1.OA.2 / 1.OA.3',
-    description: 'Use the associative property to group two numbers that make 10 first (e.g., 2 + 6 + 4 = 2 + 10).',
-    tutorTip: 'Ask: "Which two numbers are Make-10 buddies?" before adding the third.',
+    id: 'g1-oa-1b',
+    title: 'Doubles + 1 (Near-Doubles ≤20)',
+    shortLabel: 'Near-Doubles',
+    standardCode: '1.OA.6',
+    description: 'Create easier known sums using doubles + 1 (e.g., 6 + 7 = 6 + 6 + 1 = 13).',
+    tutorTip: 'Spot neighbors like 6 + 7 or 7 + 8: double the smaller number and add 1!',
     generateProblem: () => {
-      const a = randInt(2, 8);
-      const b = 10 - a;
-      const c = randInt(2, 9);
-      const ans = 10 + c;
-      const order = pickRandom([
-        [a, b, c],
-        [c, a, b],
-        [a, c, b],
-      ]);
+      const n = randInt(5, 8);
+      const ans = n + n + 1;
       return {
         id: uid('prob'),
-        standardCode: '1.OA.3',
-        prompt: `Spot the Make-10 buddies first! Add: ${order[0]} + ${order[1]} + ${order[2]}`,
-        expression: `${order[0]} + ${order[1]} + ${order[2]} = ?`,
+        standardCode: '1.OA.6',
+        prompt: `Use a known double! Turn ${n} + ${n + 1} into (${n} + ${n}) + 1:`,
+        expression: `${n} + ${n + 1} = ?`,
         answer: String(ans),
-        choices: buildNumericChoices(ans, [ans - 1, ans + 1, 10], 10),
+        choices: buildNumericChoices(ans, [n * 2, ans + 1, ans - 1], 5),
         inputMode: 'number',
         visualModel: 'ten-frame',
         alternateVisuals: ['ten-frame', 'number-bond'],
-        visualData: { a: 10, b: c, target: 20 },
-        nextStepPrompt: `Group ${a} + ${b} = 10, then add ${c}!`,
-        hint: `${a} + ${b} = 10, and 10 + ${c} = ${ans}.`,
+        visualData: { a: n, b: n + 1, target: 20 },
+        nextStepPrompt: `Double ${n} = ${n * 2}, then + 1!`,
+        hint: `${n} + ${n} + 1 = ${n * 2} + 1 = ${ans}.`,
         strategies: {
-          SPLIT: { label: 'Reorder', explanation: `Group (${a} + ${b}) + ${c}.`, transformedExpression: `(${a} + ${b}) + ${c}` },
-          MAKE_10: { label: 'Make 10 Buddies', explanation: `${a} + ${b} = 10!`, transformedExpression: `10 + ${c} = ${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Ten + Ones', explanation: `10 and ${c} make ${ans}.`, transformedExpression: `${ans}` },
+          SPLIT: { label: `Split ${n + 1}`, explanation: `${n + 1} = ${n} + 1.`, transformedExpression: `(${n} + ${n}) + 1` },
+          MAKE_10: { label: '10-Anchor', explanation: `Also 10 + ${ans - 10}.`, transformedExpression: String(ans) },
+          FRIENDLY_CHUNKS: { label: `Double ${n} + 1`, explanation: `${n * 2} + 1 = ${ans}.`, transformedExpression: String(ans) },
         },
         diagnoseMisconception: () => 'make-ten-split-error',
       };
@@ -212,6 +297,46 @@ const g1OaNodes: CurriculumNode[] = [
           SPLIT: { label: `Split ${sub}`, explanation: `${sub} = ${toTen} + ${extra}.`, transformedExpression: `${total} - ${toTen} - ${extra}` },
           MAKE_10: { label: 'Land on 10', explanation: `${total} - ${toTen} = 10.`, transformedExpression: `10 - ${extra} = ${ans}` },
           FRIENDLY_CHUNKS: { label: '10-Complement', explanation: `10 minus ${extra} is ${ans}.`, transformedExpression: `${ans}` },
+        },
+        diagnoseMisconception: () => 'make-ten-split-error',
+      };
+    },
+    detours: [makeTenDetour],
+  },
+  {
+    id: 'g1-oa-2',
+    title: 'Add 3 Numbers (Make 10 First)',
+    shortLabel: '3-Addend 10',
+    standardCode: '1.OA.2 / 1.OA.3',
+    description: 'Use the associative property to group two numbers that make 10 first (e.g., 2 + 6 + 4 = 2 + 10).',
+    tutorTip: 'Ask: "Which two numbers are Make-10 buddies?" before adding the third.',
+    generateProblem: () => {
+      const a = randInt(2, 8);
+      const b = 10 - a;
+      const c = randInt(2, 9);
+      const ans = 10 + c;
+      const order = pickRandom([
+        [a, b, c],
+        [c, a, b],
+        [a, c, b],
+      ]);
+      return {
+        id: uid('prob'),
+        standardCode: '1.OA.3',
+        prompt: `Spot the Make-10 buddies first! Add: ${order[0]} + ${order[1]} + ${order[2]}`,
+        expression: `${order[0]} + ${order[1]} + ${order[2]} = ?`,
+        answer: String(ans),
+        choices: buildNumericChoices(ans, [ans - 1, ans + 1, 10], 10),
+        inputMode: 'number',
+        visualModel: 'ten-frame',
+        alternateVisuals: ['ten-frame', 'number-bond'],
+        visualData: { a: 10, b: c, target: 20 },
+        nextStepPrompt: `Group ${a} + ${b} = 10, then add ${c}!`,
+        hint: `${a} + ${b} = 10, and 10 + ${c} = ${ans}.`,
+        strategies: {
+          SPLIT: { label: 'Reorder', explanation: `Group (${a} + ${b}) + ${c}.`, transformedExpression: `(${a} + ${b}) + ${c}` },
+          MAKE_10: { label: 'Make 10 Buddies', explanation: `${a} + ${b} = 10!`, transformedExpression: `10 + ${c} = ${ans}` },
+          FRIENDLY_CHUNKS: { label: 'Ten + Ones', explanation: `10 and ${c} make ${ans}.`, transformedExpression: `${ans}` },
         },
         diagnoseMisconception: () => 'make-ten-split-error',
       };
@@ -292,11 +417,11 @@ const g1OaNodes: CurriculumNode[] = [
   },
   {
     id: 'g1-oa-7',
-    title: 'Unknown in Any Position',
-    shortLabel: 'Missing #',
-    standardCode: '1.OA.8',
-    description: 'Determine the unknown whole number in equations like 8 + ? = 11 or 5 = [] - 3.',
-    tutorTip: 'Use the balance scale or number bond to see which part is missing.',
+    title: 'Word Problems & Unknowns in All Positions',
+    shortLabel: 'Unknowns ≤20',
+    standardCode: '1.OA.1 / 1.OA.8',
+    description: 'Solve word problems within 20 and find unknown whole numbers (8 + ? = 11, 5 = [] - 3).',
+    tutorTip: 'Use the balance scale or number bond to see if the unknown is a PART or the WHOLE.',
     generateProblem: () => {
       const type = randInt(0, 1);
       if (type === 0) {
@@ -306,7 +431,7 @@ const g1OaNodes: CurriculumNode[] = [
         return {
           id: uid('prob'),
           standardCode: '1.OA.8',
-          prompt: `Find the unknown number that makes the equation true:`,
+          prompt: `Maya had ${a} tokens. She won some more and now has ${total}. Solve ${a} + ? = ${total}:`,
           expression: `${a} + ? = ${total}`,
           answer: String(ans),
           choices: buildNumericChoices(ans, [total + a, ans + 1, ans - 1], 1),
@@ -330,7 +455,7 @@ const g1OaNodes: CurriculumNode[] = [
       return {
         id: uid('prob'),
         standardCode: '1.OA.8',
-        prompt: `Find the unknown starting number:`,
+        prompt: `Find the unknown starting number: ${part} = ? - ${sub}`,
         expression: `${part} = ? - ${sub}`,
         answer: String(ans),
         choices: buildNumericChoices(ans, [part - sub, part, ans + 1], 1),
@@ -419,7 +544,7 @@ const g1NbtNodes: CurriculumNode[] = [
   },
   {
     id: 'g1-nbt-2',
-    title: 'Tens & Ones Place Value',
+    title: 'Tens & Ones Place Value (10–99)',
     shortLabel: 'Tens & Ones',
     standardCode: '1.NBT.2',
     description: 'Understand two-digit numbers as bundles of tens and leftover ones.',
@@ -449,7 +574,7 @@ const g1NbtNodes: CurriculumNode[] = [
         diagnoseMisconception: () => 'digit-reversal',
       };
     },
-    detours: [],
+    detours: [placeValueTensDetour],
   },
   {
     id: 'g1-nbt-3',
@@ -482,12 +607,12 @@ const g1NbtNodes: CurriculumNode[] = [
         strategies: {
           SPLIT: { label: 'Tens First', explanation: `${t1 * 10} vs ${t2 * 10}.`, transformedExpression: `${a} ${sym} ${b}` },
           MAKE_10: { label: 'Compare Ones', explanation: t1 === t2 ? `Tens match, compare ${o1} vs ${o2}.` : `Tens decide it!`, transformedExpression: `${a} ${sym} ${b}` },
-          FRIENDLY_CHUNKS: { label: 'Scale Check', explanation: 'Heavier side is greater.', transformedExpression: `${a} ${sym} ${b}` },
+          FRIENDLY_CHUNKS: { label: 'Scale Check', explanation: 'Heavier side tips down.', transformedExpression: `${a} ${sym} ${b}` },
         },
-        diagnoseMisconception: () => 'compared-ones-only',
+        diagnoseMisconception: () => 'digit-reversal',
       };
     },
-    detours: [],
+    detours: [placeValueTensDetour],
   },
   {
     id: 'g1-nbt-4',
@@ -520,10 +645,10 @@ const g1NbtNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Check < 10 Ones', explanation: `${o1} + ${o2} < 10, no new ten!`, transformedExpression: `${ans}` },
           FRIENDLY_CHUNKS: { label: 'Count On', explanation: `Start at ${a}, +${o2}.`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'added-to-tens-digit',
+        diagnoseMisconception: () => 'digit-reversal',
       };
     },
-    detours: [],
+    detours: [placeValueTensDetour],
   },
   {
     id: 'g1-nbt-5',
@@ -559,53 +684,81 @@ const g1NbtNodes: CurriculumNode[] = [
           MAKE_10: { label: `Hit ${nextDecade}`, explanation: `${a} + ${need} = ${nextDecade}.`, transformedExpression: `${nextDecade} + ${leftover} = ${ans}` },
           FRIENDLY_CHUNKS: { label: 'Compose Ten', explanation: `${o1} + ${add} makes 1 ten + ${leftover} ones.`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'forgot-to-compose-ten',
+        diagnoseMisconception: () => 'make-ten-split-error',
       };
     },
     detours: [makeTenDetour],
   },
   {
     id: 'g1-nbt-6',
-    title: 'Add 2-Digit + Multiples of 10',
-    shortLabel: '2D + Tens',
-    standardCode: '1.NBT.4',
-    description: 'Add a multiple of 10 to any 2-digit number by adding tens to tens.',
-    tutorTip: 'Notice the ones digit does NOT change when adding multiples of 10!',
+    title: 'Add & Subtract Multiples of 10',
+    shortLabel: '± Multiples 10',
+    standardCode: '1.NBT.4 / 1.NBT.6',
+    description: 'Add a 2-digit number + multiple of 10, and subtract multiples of 10 (10–90).',
+    tutorTip: 'Notice the ones digit does NOT change when adding or subtracting multiples of 10!',
     generateProblem: () => {
-      const t1 = randInt(2, 5);
-      const o1 = randInt(1, 9);
-      const t2 = randInt(1, 4);
-      const a = t1 * 10 + o1;
+      const isAdd = randInt(0, 1) === 1;
+      if (isAdd) {
+        const t1 = randInt(2, 5);
+        const o1 = randInt(1, 9);
+        const t2 = randInt(1, 4);
+        const a = t1 * 10 + o1;
+        const b = t2 * 10;
+        const ans = a + b;
+        return {
+          id: uid('prob'),
+          standardCode: '1.NBT.4',
+          prompt: `Add ${b} (${t2} tens) to ${a}. The ones stay ${o1}!`,
+          expression: `${a} + ${b} = ?`,
+          answer: String(ans),
+          choices: buildNumericChoices(ans, [ans - 10, ans + 10, a + t2], 20),
+          inputMode: 'number',
+          visualModel: 'base-10',
+          alternateVisuals: ['base-10', 'number-line'],
+          visualData: { tens: t1, ones: o1, secondNumber: { tens: t2, ones: 0 } },
+          nextStepPrompt: `Add tens: ${t1 * 10} + ${b}, then keep +${o1}.`,
+          hint: `${t1} tens + ${t2} tens = ${t1 + t2} tens, and ${o1} ones = ${ans}.`,
+          strategies: {
+            SPLIT: { label: 'Tens + Tens', explanation: `(${t1 * 10} + ${b}) + ${o1}.`, transformedExpression: `${(t1 + t2) * 10} + ${o1}` },
+            MAKE_10: { label: 'Ones Unchanged', explanation: `${o1} + 0 = ${o1}.`, transformedExpression: `${ans}` },
+            FRIENDLY_CHUNKS: { label: 'Jump by 10s', explanation: `Hop +10 ${t2} times.`, transformedExpression: `${ans}` },
+          },
+          diagnoseMisconception: () => 'digit-reversal',
+        };
+      }
+      const t1 = randInt(5, 9);
+      const t2 = randInt(2, t1 - 1);
+      const a = t1 * 10;
       const b = t2 * 10;
-      const ans = a + b;
+      const ans = a - b;
       return {
         id: uid('prob'),
-        standardCode: '1.NBT.4',
-        prompt: `Add ${b} (${t2} tens) to ${a}. The ones stay ${o1}!`,
-        expression: `${a} + ${b} = ?`,
+        standardCode: '1.NBT.6',
+        prompt: `Subtract ${t2} tens (${b}) from ${t1} tens (${a}):`,
+        expression: `${a} - ${b} = ?`,
         answer: String(ans),
-        choices: buildNumericChoices(ans, [ans - 10, ans + 10, a + t2], 20),
+        choices: buildNumericChoices(ans, [t1 - t2, ans + 10, a + b], 10),
         inputMode: 'number',
-        visualModel: 'base-10',
-        alternateVisuals: ['base-10', 'number-line'],
-        visualData: { tens: t1, ones: o1, secondNumber: { tens: t2, ones: 0 } },
-        nextStepPrompt: `Add tens: ${t1 * 10} + ${b}, then keep +${o1}.`,
-        hint: `${t1} tens + ${t2} tens = ${t1 + t2} tens, and ${o1} ones = ${ans}.`,
+        visualModel: 'number-line',
+        alternateVisuals: ['number-line', 'base-10'],
+        visualData: { min: 0, max: a + 10, start: a, jumps: Array(t2).fill(-10) },
+        nextStepPrompt: `${t1} tens - ${t2} tens = ? tens.`,
+        hint: `${t1} - ${t2} = ${t1 - t2} tens = ${ans}.`,
         strategies: {
-          SPLIT: { label: 'Tens + Tens', explanation: `(${t1 * 10} + ${b}) + ${o1}.`, transformedExpression: `${(t1 + t2) * 10} + ${o1}` },
-          MAKE_10: { label: 'Ones Unchanged', explanation: `${o1} + 0 = ${o1}.`, transformedExpression: `${ans}` },
-          FRIENDLY_CHUNKS: { label: 'Jump by 10s', explanation: `Hop +10 ${t2} times.`, transformedExpression: `${ans}` },
+          SPLIT: { label: 'Subtract Tens', explanation: `${t1} tens - ${t2} tens.`, transformedExpression: `${t1 - t2} tens` },
+          MAKE_10: { label: 'Keep Zero', explanation: 'Ones digit stays 0.', transformedExpression: String(ans) },
+          FRIENDLY_CHUNKS: { label: 'Hop Back 10s', explanation: String(ans), transformedExpression: String(ans) },
         },
-        diagnoseMisconception: () => 'added-tens-to-ones',
+        diagnoseMisconception: () => 'digit-reversal',
       };
     },
-    detours: [],
+    detours: [placeValueTensDetour],
   },
   {
     id: 'g1-nbt-7',
     title: 'Mentally 10 More / 10 Less',
     shortLabel: '10 More/Less',
-    standardCode: '1.NBT.5 / 1.NBT.6',
+    standardCode: '1.NBT.5',
     description: 'Mentally find 10 more or 10 less than a two-digit number without counting.',
     tutorTip: 'Only the tens digit changes by ±1; the ones digit stays identical.',
     generateProblem: () => {
@@ -632,14 +785,14 @@ const g1NbtNodes: CurriculumNode[] = [
           MAKE_10: { label: '10-Rod Shift', explanation: `${isMore ? 'Add' : 'Remove'} 1 ten-rod.`, transformedExpression: `${ans}` },
           FRIENDLY_CHUNKS: { label: 'Mental Jump', explanation: `${n} ${isMore ? '+ 10' : '- 10'} = ${ans}.`, transformedExpression: `${ans}` },
         },
-        diagnoseMisconception: () => 'changed-ones-instead-of-tens',
+        diagnoseMisconception: () => 'digit-reversal',
       };
     },
-    detours: [],
+    detours: [placeValueTensDetour],
   },
 ];
 
-const g1MdGNodes: CurriculumNode[] = [
+const g1MdNodes: CurriculumNode[] = [
   {
     id: 'g1-md-1',
     title: 'Indirect Length & Transitivity',
@@ -669,14 +822,14 @@ const g1MdGNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Benchmark B', explanation: 'Use B as the middle benchmark.', transformedExpression: 'Rod A' },
           FRIENDLY_CHUNKS: { label: 'Transitivity', explanation: 'Longest is Rod A.', transformedExpression: 'Rod A' },
         },
-        diagnoseMisconception: () => 'transitivity-order-error',
+        diagnoseMisconception: () => 'swapped-hour-minute-hands',
       };
     },
-    detours: [],
+    detours: [clockHandsDetour],
   },
   {
     id: 'g1-md-2',
-    title: 'Iterate Length Units',
+    title: 'Iterate Length Units (No Gaps)',
     shortLabel: 'Unit Iteration',
     standardCode: '1.MD.2',
     description: 'Measure length as a whole number of equal-size length units laid end-to-end with no gaps or overlaps.',
@@ -701,58 +854,127 @@ const g1MdGNodes: CurriculumNode[] = [
           MAKE_10: { label: '5-Mark', explanation: len >= 5 ? `5 + ${len - 5}` : `${len}`, transformedExpression: `${len}` },
           FRIENDLY_CHUNKS: { label: 'Group by 2s', explanation: 'Count cubes in pairs.', transformedExpression: `${len}` },
         },
-        diagnoseMisconception: () => 'gap-overlap-error',
+        diagnoseMisconception: () => 'swapped-hour-minute-hands',
       };
     },
-    detours: [],
+    detours: [clockHandsDetour],
   },
   {
-    id: 'g1-md-3',
-    title: 'Tell Time: Hour & Half-Hour',
-    shortLabel: 'Time :00 / :30',
+    id: 'g1-md-3a',
+    title: 'Tell Time to the Hour (:00)',
+    shortLabel: 'Time (:00)',
     standardCode: '1.MD.3',
-    description: 'Tell and write time in hours and half-hours using analog and digital clocks.',
-    tutorTip: 'Short hand = hour, long hand = minutes (12 = :00, 6 = :30).',
+    description: 'Tell and write time in hours using analog and digital clocks.',
+    tutorTip: 'Short hand points at the hour; long hand points straight up at 12 (:00)!',
     generateProblem: () => {
       const hour = randInt(1, 12);
-      const isHalf = randInt(0, 1) === 1;
-      const minute = isHalf ? 30 : 0;
-      const timeStr = `${hour}:${isHalf ? '30' : '00'}`;
-      const wrong1 = `${hour}:${isHalf ? '00' : '30'}`;
-      const wrong2 = `${hour === 12 ? 1 : hour + 1}:${isHalf ? '30' : '00'}`;
-      const wrong3 = `${isHalf ? 6 : 12}:${hour < 10 ? '0' + hour : hour}`;
+      const timeStr = `${hour}:00`;
+      const wrong1 = `${hour}:30`;
+      const wrong2 = `12:${hour < 10 ? '0' + hour : hour}`;
+      const wrong3 = `${hour === 12 ? 1 : hour + 1}:00`;
       return {
         id: uid('prob'),
         standardCode: '1.MD.3',
-        prompt: 'Read the analog clock! What time does it show?',
+        prompt: 'The long minute hand is straight up at 12. What o’clock time does the clock show?',
+        expression: 'Clock Time = ?',
+        answer: timeStr,
+        choices: [timeStr, wrong1, wrong2, wrong3].sort(),
+        inputMode: 'choice',
+        visualModel: 'measurement-ruler',
+        alternateVisuals: ['measurement-ruler'],
+        visualData: { subtype: 'clock', hour, minute: 0 },
+        nextStepPrompt: 'Read the short amber hour hand.',
+        hint: `Short hand at ${hour}, long hand at 12 = ${timeStr}.`,
+        strategies: {
+          SPLIT: { label: 'Hour + :00', explanation: `Hour = ${hour}, Minute = 00.`, transformedExpression: timeStr },
+          MAKE_10: { label: 'Top = 00', explanation: '12 at top means 00 minutes.', transformedExpression: timeStr },
+          FRIENDLY_CHUNKS: { label: 'O’Clock', explanation: timeStr, transformedExpression: timeStr },
+        },
+        diagnoseMisconception: () => 'swapped-hour-minute-hands',
+      };
+    },
+    detours: [clockHandsDetour],
+  },
+  {
+    id: 'g1-md-3',
+    title: 'Tell Time to the Half-Hour (:30)',
+    shortLabel: 'Time (:30)',
+    standardCode: '1.MD.3',
+    description: 'Tell and write time in half-hours using analog and digital clocks.',
+    tutorTip: 'At :30, the short hour hand is HALFWAY past the hour, and the long hand points to 6!',
+    generateProblem: () => {
+      const hour = randInt(1, 11);
+      const timeStr = `${hour}:30`;
+      const wrong1 = `${hour}:00`;
+      const wrong2 = `${hour + 1}:30`;
+      const wrong3 = `6:${hour < 10 ? '0' + hour : hour}`;
+      return {
+        id: uid('prob'),
+        standardCode: '1.MD.3',
+        prompt: 'The long cyan minute hand points down at 6 (halfway = :30). What time is it?',
         expression: `Clock Time = ?`,
         answer: timeStr,
         choices: [timeStr, wrong1, wrong2, wrong3].sort(),
         inputMode: 'choice',
         visualModel: 'measurement-ruler',
         alternateVisuals: ['measurement-ruler'],
-        visualData: { subtype: 'clock', hour, minute },
-        nextStepPrompt: 'Check the short hour hand first, then the long minute hand.',
-        hint: `Short hand points ${isHalf ? `past ${hour}` : `at ${hour}`}, minute hand at ${isHalf ? '6 (:30)' : '12 (:00)'}.`,
+        visualData: { subtype: 'clock', hour, minute: 30 },
+        nextStepPrompt: `The short amber hand just passed ${hour} (not yet at ${hour + 1}).`,
+        hint: `Half past ${hour} = ${timeStr}.`,
         strategies: {
-          SPLIT: { label: 'Hour + Minute', explanation: `Hour = ${hour}, Minute = ${isHalf ? '30' : '00'}.`, transformedExpression: timeStr },
-          MAKE_10: { label: 'Half-Circle = 30', explanation: '6 on clock is halfway (30 min).', transformedExpression: timeStr },
-          FRIENDLY_CHUNKS: { label: 'Read Hands', explanation: 'Short = hour, Long = min.', transformedExpression: timeStr },
+          SPLIT: { label: 'Hour + :30', explanation: `Past ${hour}, at 6 (:30).`, transformedExpression: timeStr },
+          MAKE_10: { label: 'Half Circle', explanation: 'Halfway around = 30 min.', transformedExpression: timeStr },
+          FRIENDLY_CHUNKS: { label: 'Half Past', explanation: timeStr, transformedExpression: timeStr },
         },
         diagnoseMisconception: () => 'swapped-hour-minute-hands',
       };
     },
-    detours: [],
+    detours: [clockHandsDetour],
+  },
+  {
+    id: 'g1-md-4a',
+    title: 'Organize & Total 3-Category Data',
+    shortLabel: 'Total Data',
+    standardCode: '1.MD.4',
+    description: 'Organize data with up to three categories and find the total number of data points.',
+    tutorTip: 'Look for a Make-10 pair among the 3 category counts first!',
+    generateProblem: () => {
+      const a = randInt(2, 7);
+      const b = 10 - a;
+      const c = randInt(2, 6);
+      const total = 10 + c;
+      return {
+        id: uid('prob'),
+        standardCode: '1.MD.4',
+        prompt: `Class vote: ${a} picked Dogs, ${b} picked Cats, and ${c} picked Birds. How many total votes?`,
+        expression: `${a} + ${b} + ${c} = ?`,
+        answer: String(total),
+        choices: buildNumericChoices(total, [a + b, total - 1, total + 2], 4),
+        inputMode: 'number',
+        visualModel: 'ten-frame',
+        alternateVisuals: ['ten-frame', 'number-bond'],
+        visualData: { a: 10, b: c, target: 20 },
+        nextStepPrompt: `Pair ${a} + ${b} = 10, then add ${c}!`,
+        hint: `${a} + ${b} = 10, plus ${c} = ${total} total votes.`,
+        strategies: {
+          SPLIT: { label: 'Make 10 First', explanation: `(${a} + ${b}) + ${c}.`, transformedExpression: `10 + ${c}` },
+          MAKE_10: { label: '10-Buddies', explanation: `${a} + ${b} = 10.`, transformedExpression: String(total) },
+          FRIENDLY_CHUNKS: { label: 'Total Votes', explanation: String(total), transformedExpression: String(total) },
+        },
+        diagnoseMisconception: () => 'make-ten-split-error',
+      };
+    },
+    detours: [makeTenDetour],
   },
   {
     id: 'g1-md-4',
-    title: 'Data Categories & Compare',
-    shortLabel: 'Data Graph',
+    title: 'Compare Data Categories',
+    shortLabel: 'More / Less Data',
     standardCode: '1.MD.4',
-    description: 'Interpret data with up to three categories: how many more or less in one category than another.',
+    description: 'Ask and answer how many more or less are in one category than another.',
     tutorTip: 'Subtract to find "how many more" between two categories.',
     generateProblem: () => {
-      const a = randInt(5, 10);
+      const a = randInt(6, 10);
       const b = randInt(2, 4);
       const diff = a - b;
       return {
@@ -773,49 +995,145 @@ const g1MdGNodes: CurriculumNode[] = [
           MAKE_10: { label: 'Think Addition', explanation: `${b} + ? = ${a}.`, transformedExpression: `${diff}` },
           FRIENDLY_CHUNKS: { label: 'Count Up', explanation: `From ${b} to ${a}.`, transformedExpression: `${diff}` },
         },
-        diagnoseMisconception: () => 'added-instead-of-compared',
+        diagnoseMisconception: () => 'equal-means-do-something',
       };
     },
-    detours: [],
+    detours: [equalSignDetour],
   },
+];
+
+const g1GNodes: CurriculumNode[] = [
   {
     id: 'g1-g-1',
-    title: 'Defining Shape Attributes',
-    shortLabel: 'Shape Rules',
+    title: 'Defining vs. Non-Defining Attributes',
+    shortLabel: 'Defining Rules',
     standardCode: '1.G.1',
     description: 'Distinguish defining attributes (closed, 3 sides) from non-defining attributes (color, size, rotation).',
     tutorTip: 'Rotating or coloring a triangle does NOT change that it is a triangle!',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '1.G.1',
+      prompt: 'Which attribute ALWAYS defines a Triangle (even if it is tiny, giant, or upside-down)?',
+      expression: 'Defining Attribute?',
+      answer: '3 closed straight sides',
+      choices: ['3 closed straight sides', 'Must be neon cyan', 'Must point straight up', 'Must be large'],
+      inputMode: 'choice',
+      visualModel: 'shape-composer',
+      alternateVisuals: ['shape-composer'],
+      visualData: { subtype: 'shapes', shapeNames: ['Triangle'] },
+      nextStepPrompt: 'Pick the rule that is true for EVERY triangle.',
+      hint: 'Color, size, and rotation are non-defining. Sides and closed shape are defining!',
+      strategies: {
+        SPLIT: { label: 'Defining vs Not', explanation: 'Sides/angles define; color/size do not.', transformedExpression: '3 closed straight sides' },
+        MAKE_10: { label: 'Rotate Test', explanation: 'Spinning keeps 3 sides.', transformedExpression: '3 closed straight sides' },
+        FRIENDLY_CHUNKS: { label: 'Rule Check', explanation: 'Closed + 3 sides.', transformedExpression: '3 closed straight sides' },
+      },
+      diagnoseMisconception: () => 'fraction-share-name-error',
+    }),
+    detours: [fractionSharesDetour],
+  },
+  {
+    id: 'g1-g-1b',
+    title: 'Build Shapes by Attributes',
+    shortLabel: 'Build 2D',
+    standardCode: '1.G.1',
+    description: 'Identify and build shapes that possess specified defining attributes (sides and square corners).',
+    tutorTip: 'A Square is a special Rectangle with 4 EQUAL sides and 4 square corners!',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '1.G.1',
+      prompt: 'Which shape has 4 EQUAL straight sides and 4 square corners?',
+      expression: '4 equal sides + 4 square corners = ?',
+      answer: 'Square',
+      choices: ['Square', 'Triangle', 'Circle', 'Hexagon'],
+      inputMode: 'choice',
+      visualModel: 'shape-composer',
+      alternateVisuals: ['shape-composer'],
+      visualData: { subtype: 'shapes', shapeNames: ['Square'] },
+      nextStepPrompt: 'Count the 4 equal sides.',
+      hint: 'A Square has 4 equal sides and 4 square corners.',
+      strategies: {
+        SPLIT: { label: 'Check Sides', explanation: '4 equal straight sides.', transformedExpression: 'Square' },
+        MAKE_10: { label: 'Check Corners', explanation: '4 right/square corners.', transformedExpression: 'Square' },
+        FRIENDLY_CHUNKS: { label: 'Shape Match', explanation: 'Square', transformedExpression: 'Square' },
+      },
+      diagnoseMisconception: () => 'fraction-share-name-error',
+    }),
+    detours: [fractionSharesDetour],
+  },
+  {
+    id: 'g1-g-2a',
+    title: 'Compose 2D Composite Shapes',
+    shortLabel: 'Compose 2D',
+    standardCode: '1.G.2',
+    description: 'Compose 2D shapes (rectangles, squares, trapezoids, triangles, half-circles) to create a composite shape.',
+    tutorTip: 'Two half-circles snap together to make 1 full circle; two squares make a rectangle!',
     generateProblem: () => {
+      const pairs = [
+        { p: '2 half-circles', ans: 'Circle', shape: 'Circle' },
+        { p: '2 equal squares', ans: 'Rectangle', shape: 'Rectangle' },
+        { p: '2 right triangles', ans: 'Rectangle', shape: 'Rectangle' },
+      ];
+      const item = pickRandom(pairs);
       return {
         id: uid('prob'),
-        standardCode: '1.G.1',
-        prompt: 'Which attribute ALWAYS defines a Triangle (even if it is tiny, giant, or upside-down)?',
-        expression: 'Defining Attribute?',
-        answer: '3 closed straight sides',
-        choices: ['3 closed straight sides', 'Must be neon cyan', 'Must point straight up', 'Must be large'],
+        standardCode: '1.G.2',
+        prompt: `Snap together ${item.p} with full edges touching. What composite shape do they make?`,
+        expression: `${item.p} → ?`,
+        answer: item.ans,
+        choices: ['Circle', 'Rectangle', 'Triangle', 'Hexagon'],
         inputMode: 'choice',
         visualModel: 'shape-composer',
         alternateVisuals: ['shape-composer'],
-        visualData: { subtype: 'shapes', shapeNames: ['Triangle'] },
-        nextStepPrompt: 'Pick the rule that is true for EVERY triangle.',
-        hint: 'Color, size, and rotation are non-defining. Sides and closed shape are defining!',
+        visualData: { subtype: 'shapes', shapeNames: [item.shape] },
+        nextStepPrompt: `Imagine joining ${item.p}.`,
+        hint: `${item.p} combine to form a ${item.ans}!`,
         strategies: {
-          SPLIT: { label: 'Defining vs Not', explanation: 'Sides/angles define; color/size do not.', transformedExpression: '3 closed straight sides' },
-          MAKE_10: { label: 'Rotate Test', explanation: 'Spinning keeps 3 sides.', transformedExpression: '3 closed straight sides' },
-          FRIENDLY_CHUNKS: { label: 'Rule Check', explanation: 'Closed + 3 sides.', transformedExpression: '3 closed straight sides' },
+          SPLIT: { label: 'Compose', explanation: `Join ${item.p}.`, transformedExpression: item.ans },
+          MAKE_10: { label: 'Whole Shape', explanation: `Forms a ${item.ans}.`, transformedExpression: item.ans },
+          FRIENDLY_CHUNKS: { label: '2D Builder', explanation: item.ans, transformedExpression: item.ans },
         },
-        diagnoseMisconception: () => 'non-defining-attribute-trap',
+        diagnoseMisconception: () => 'fraction-share-name-error',
       };
     },
-    detours: [],
+    detours: [fractionSharesDetour],
   },
   {
-    id: 'g1-g-2',
+    id: 'g1-g-2b',
+    title: 'Compose 3D Composite Shapes',
+    shortLabel: 'Compose 3D',
+    standardCode: '1.G.2',
+    description: 'Compose 3D shapes (cubes, rectangular prisms, cones, cylinders) to build larger 3D structures.',
+    tutorTip: 'Stacking two identical cubes creates a rectangular prism!',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '1.G.2',
+      prompt: 'If you stack 2 identical 3D CUBES flat on top of each other, what 3D shape do you build?',
+      expression: 'Cube + Cube → ?',
+      answer: 'Taller Box (Rectangular Prism)',
+      choices: ['Taller Box (Rectangular Prism)', 'Sphere', 'Cone', 'Flat Square'],
+      inputMode: 'choice',
+      visualModel: 'shape-composer',
+      alternateVisuals: ['shape-composer'],
+      visualData: { subtype: 'shapes', shapeNames: ['Cube'] },
+      nextStepPrompt: 'All faces are still rectangles, and it is twice as tall!',
+      hint: '2 stacked cubes form a taller rectangular prism (box).',
+      strategies: {
+        SPLIT: { label: '3D Stack', explanation: 'Height doubles, still 3D box.', transformedExpression: 'Rectangular Prism' },
+        MAKE_10: { label: 'Flat Faces', explanation: '6 flat rectangular faces.', transformedExpression: 'Rectangular Prism' },
+        FRIENDLY_CHUNKS: { label: '3D Builder', explanation: 'Taller Box', transformedExpression: 'Taller Box (Rectangular Prism)' },
+      },
+      diagnoseMisconception: () => 'fraction-share-name-error',
+    }),
+    detours: [fractionSharesDetour],
+  },
+  {
+    id: 'g1-g-3',
     title: 'Partition into Halves & Fourths',
     shortLabel: 'Halves & Fourths',
     standardCode: '1.G.3',
     description: 'Partition circles and rectangles into 2 (halves) or 4 (fourths/quarters) equal shares.',
-    tutorTip: 'More equal shares means each share gets SMALLER!',
+    tutorTip: 'Describe the whole as "two halves" or "four fourths"!',
     generateProblem: () => {
       const isFourth = randInt(0, 1) === 1;
       const denom = isFourth ? 4 : 2;
@@ -841,7 +1159,36 @@ const g1MdGNodes: CurriculumNode[] = [
         diagnoseMisconception: () => 'fraction-share-name-error',
       };
     },
-    detours: [],
+    detours: [fractionSharesDetour],
+  },
+  {
+    id: 'g1-g-3b',
+    title: 'More Shares = Smaller Shares',
+    shortLabel: 'Compare Shares',
+    standardCode: '1.G.3',
+    description: 'Understand that decomposing the same whole into more equal shares creates smaller shares.',
+    tutorTip: 'Ask: "Would you rather share 1 pizza equally with 2 people or 4 people to get a BIGGER slice?"',
+    generateProblem: () => ({
+      id: uid('prob'),
+      standardCode: '1.G.3',
+      prompt: 'Two identical pizzas: Pizza A is cut into HALVES (2 shares). Pizza B is cut into FOURTHS (4 shares). Which slice is BIGGER?',
+      expression: '1/2 (Half) vs 1/4 (Quarter)',
+      answer: 'One half (2 shares)',
+      choices: ['One half (2 shares)', 'One fourth (4 shares)', 'Both slices are equal'],
+      inputMode: 'choice',
+      visualModel: 'fraction-bar',
+      alternateVisuals: ['fraction-bar'],
+      visualData: { numerator: 1, denominator: 2, shape: 'circle' },
+      nextStepPrompt: 'Fewer equal shares means each share is larger!',
+      hint: 'Sharing with 2 people gives bigger slices than sharing with 4 → One half!',
+      strategies: {
+        SPLIT: { label: 'Fewer Cuts', explanation: '2 shares > 4 shares in slice size.', transformedExpression: 'One half (2 shares)' },
+        MAKE_10: { label: 'Same Whole', explanation: 'Both pizzas start the same size.', transformedExpression: 'One half (2 shares)' },
+        FRIENDLY_CHUNKS: { label: '1/2 > 1/4', explanation: 'Half is bigger.', transformedExpression: 'One half (2 shares)' },
+      },
+      diagnoseMisconception: () => 'fraction-share-name-error',
+    }),
+    detours: [fractionSharesDetour],
   },
 ];
 
@@ -856,22 +1203,29 @@ export const grade1Curriculum: GradeCurriculum = {
       id: '1.OA',
       code: '1.OA',
       name: 'Operations & Algebraic Thinking',
-      description: 'Word problems within 20, Make-a-Ten (8 + 5 → 8 + 2 + 3), fact families, and equal-sign balance.',
+      description: 'Counting on, near-doubles, Make-a-Ten (8+5), sub via 10, 3-addends, fact families, and equal-sign balance.',
       nodes: g1OaNodes,
     },
     {
       id: '1.NBT',
       code: '1.NBT',
       name: 'Number & Operations in Base Ten',
-      description: 'Place value to 120, 2-digit + 1-digit (composing tens), + multiples of 10, and mental 10 more/less.',
+      description: 'Count to 120, tens/ones place value, comparing, 2D+1D (composing tens), ± multiples of 10, and mental ±10.',
       nodes: g1NbtNodes,
     },
     {
-      id: '1.MD_G',
-      code: '1.MD / 1.G',
-      name: 'Measurement, Time & Fractions',
-      description: 'Iterating length units, hour/half-hour clocks, data graphs, and halves/fourths.',
-      nodes: g1MdGNodes,
+      id: '1.MD',
+      code: '1.MD',
+      name: 'Measurement, Time & Data',
+      description: 'Indirect length ordering, unit iteration, telling time (:00 & :30), and 3-category data graphs.',
+      nodes: g1MdNodes,
+    },
+    {
+      id: '1.G',
+      code: '1.G',
+      name: 'Geometry & Equal Shares',
+      description: 'Defining attributes, composing 2D/3D shapes, halves & fourths, and comparing share sizes.',
+      nodes: g1GNodes,
     },
   ],
 };
