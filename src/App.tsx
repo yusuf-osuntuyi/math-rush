@@ -21,6 +21,7 @@ import { MasteryProgressBar } from './components/MasteryProgressBar';
 import { SignInModal } from './components/SignInModal';
 import { StudentProfileModal } from './components/StudentProfileModal';
 import { ProgressTrackerModal } from './components/ProgressTrackerModal';
+import { ArcadeBreakModal } from './components/ArcadeBreakModal';
 import {
   AuthProvider,
   StudentAccount,
@@ -193,6 +194,8 @@ export function App() {
   const [signInOpen, setSignInOpen] = useState<boolean>(() => !loadActiveStudentId());
   const [profileOpen, setProfileOpen] = useState<boolean>(false);
   const [progressOpen, setProgressOpen] = useState<boolean>(false);
+  const [arcadeBreakOpen, setArcadeBreakOpen] = useState<boolean>(false);
+  const [arcadeBreakTitle, setArcadeBreakTitle] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
@@ -460,6 +463,10 @@ export function App() {
 
           if (currentNode && !completedNodeIds.includes(currentNode.id)) {
             setCompletedNodeIds((prev) => [...prev, currentNode.id]);
+            if (mode === 'LOGIC_TREE') {
+              setArcadeBreakTitle(currentNode.title);
+              setTimeout(() => setArcadeBreakOpen(true), 650);
+            }
           }
 
           // Advance in Math Rush or stay/advance cleanly
@@ -1676,6 +1683,12 @@ export function App() {
         bestStreak={bestStreak}
         problemsSolved={problemsSolved}
         onJumpToLesson={handleJumpToLesson}
+      />
+
+      <ArcadeBreakModal
+        isOpen={arcadeBreakOpen}
+        lessonTitle={arcadeBreakTitle}
+        onClose={() => setArcadeBreakOpen(false)}
       />
     </div>
   );
